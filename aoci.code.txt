@@ -80,7 +80,7 @@ build.sh[OV7T]: F:按显式平台编译微信生产模块并调用Maven/HAR打�
 check-har.py[XQ6T]: F:不解包而验证冻结HAR路径安全、精确包名版本及changelog和公开导出 | R:code:ohos/wechat-native/oh-package.json5 | A:check_har(path,version) | S:拒绝绝对/穿越/重复/特殊成员，版本标题须精确包含当前版本
 check-maven.py[XQ7M]: F:校验本地Maven身份、变体引用、制品字节及四种摘要sidecar和许可 | R:- | A:repository,group,version,modules_csv,native_targets_csv | S:available-at必须指向真实同名变体，可限制JVM字节码major
 check-public-maven.py[XQ7L]: F:只读审计公开JitPack Tag及publication清单、实物与sidecar | R:- | A:--repo,--version,--commit,--expected-publications | S:完整SHA和公开ok Tag必须匹配，渠道缺失摘要单独留证，不运行消费者构建
-ci-build-kuikly-render.sh[OV6S]: F:构建固定Renderer与本地或精确远程Tag的真实Simulator Pod | R:code:GycWechatNative.podspec | A:绝对构建目录,可选Pod及远程来源 | S:严格校验Pod和来源参数，SDK构建不代算设备或消费
+ci-build-kuikly-render.sh[OV6T]: F:构建固定 Renderer 或本地及精确远程 Tag 的真实 Simulator Pod | R:code:GycWechatNative.podspec | A:绝对构建目录,可选Pod及远程来源 | S:安装前刷新官方 Specs 缓存，避免新锁定版本被旧索引拦截。Pod 参数和值须经过校验，构建与设备验收分开。
 ci-java.security[FV3T]: F:设置CI正向DNS缓存十分钟并禁用负缓存 | R:- | A:- | S:-
 ci-repositories.gradle[FV6T]: F:配置源码编译缓存及行为测试真实执行和厂商仓库版本过滤 | R:- | A:GYC_CI_BUILD_CACHE | S:测试禁缓存和up-to-date跳过，Eazytec仅供厂商适配版本
 jitpack-metadata.py[XV7T]: F:预校验全体metadata后裁剪不安全classifier及空资源变体 | R:- | A:normalize,staging路径 | S:非空资源禁止裁剪，验证全体后才写避免半改仓库
