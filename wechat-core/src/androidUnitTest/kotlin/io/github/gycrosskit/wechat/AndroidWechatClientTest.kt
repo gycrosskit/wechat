@@ -182,6 +182,127 @@ class AndroidWechatClientTest {
         assertEquals("next-auth", store.saved?.requestId)
     }
 
+    @Test fun transferDiagnosticsDistinguishPreflightFromSdkRejectionAndException() {
+        val events = mutableListOf<WechatTransferDiagnostic>()
+        client.transferDiagnostics = { assertMain(); events.add(it) }
+        WechatFactoryShadow.installed = false
+        WechatFactoryShadow.supportApi = 0
+        client.openMerchantTransfer("absent", "merchant", "app-id", "package")
+        WechatFactoryShadow.installed = true
+        client.openMerchantTransfer("unsupported", "merchant", "app-id", "package")
+        WechatFactoryShadow.supportApi = 0x28002d33
+        WechatFactoryShadow.accepted = false
+        client.openMerchantTransfer("rejected", "merchant", "app-id", "package")
+        WechatFactoryShadow.sendFailure = true
+        client.openMerchantTransfer("exception", "merchant", "app-id", "package")
+        idle()
+        assertEquals(listOf(
+            WechatTransferDiagnostic("preflight", "absent", "not_installed"),
+            WechatTransferDiagnostic("preflight", "unsupported", "unsupported", supportApi = 0),
+            WechatTransferDiagnostic("submission", "rejected", "send_rejected", sdkAccepted = false, supportApi = 0x28002d33, checkArgsPassed = true),
+            WechatTransferDiagnostic("submission", "exception", "sdk_exception", supportApi = 0x28002d33, exceptionType = "IllegalStateException", checkArgsPassed = true),
+        ), events.map { it.copy(elapsedMs = null) })
+        assertTrue(events.filter { it.phase == "submission" }.all { (it.elapsedMs ?: -1) >= 0 })
+        assertEquals(listOf(WechatStatus.NOT_INSTALLED, WechatStatus.UNSUPPORTED, WechatStatus.FAILED, WechatStatus.FAILED),
+            listener.submitted.map { it.second })
+    }
+
+    @Test fun transferDiagnosticsObserveUnmatchedCallbackWithoutInventingBusinessReceipt() {
+        val events = mutableListOf<WechatTransferDiagnostic>()
+        client.transferDiagnostics = { events.add(it); error("diagnostic listener") }
+        client.openMerchantTransfer("transfer", "merchant", "app-id", "package")
+        val transaction = WechatFactoryShadow.sent.single().transaction
+        WechatFactoryShadow.response = WXOpenBusinessView.Resp().apply {
+            this.transaction = "stale"
+            businessType = "requestMerchantTransfer"
+            errCode = -1
+            errStr = "SDK message"
+            extMsg = """{"result":"fail","extra":"not part of the diagnostic"}"""
+        }
+        assertTrue(client.handleIntent(Intent()))
+        assertTrue(listener.receipts.isEmpty())
+        assertTrue(client.hasPendingRequest("transfer"))
+        WechatFactoryShadow.response!!.transaction = transaction
+        assertTrue(client.handleIntent(Intent()))
+        assertEquals("transfer", listener.receipts.single().requestId)
+        idle()
+        assertEquals(listOf(
+            WechatTransferDiagnostic("submission", "transfer", sdkAccepted = true, supportApi = 0x28002d33, checkArgsPassed = true),
+            WechatTransferDiagnostic("callback", errorCode = -1, errorMessage = "SDK message", pageResult = "fail", transactionMatched = false),
+            WechatTransferDiagnostic("callback_handled", callbackHandled = true),
+            WechatTransferDiagnostic("callback", "transfer", errorCode = -1, errorMessage = "SDK message", pageResult = "fail", transactionMatched = true),
+            WechatTransferDiagnostic("callback_handled", callbackHandled = true),
+        ), events.map { it.copy(elapsedMs = null) })
+        assertTrue(events.filter { it.phase == "callback_handled" }.all { (it.elapsedMs ?: -1) >= 0 })
+    }
+
+    @Test fun transferDiagnosticModuleKeepsSubmissionOwnerAfterIdRemovalAndOmitsVendorMessage() {
+        val module = AndroidWechatModule(client)
+        val other = AndroidWechatModule(client)
+        val events = mutableListOf<JSONObject>()
+        val otherEvents = mutableListOf<JSONObject>()
+        val submissions = mutableListOf<String>()
+        val listen = """{"transferDiagnostics":true}"""
+        module.call("listen", listen) { events += JSONObject(it as String) }
+        other.call("listen", listen) { otherEvents += JSONObject(it as String) }
+        fun transfer(id: String) {
+            val params = JSONObject().put("requestId", id).put("merchantId", "merchant").put("appId", "app-id").put("packageValue", "package")
+            module.call("transfer", params.toString()) { submissions += JSONObject(it as String).getString("status") }
+        }
+        WechatFactoryShadow.supportApi = 0
+        transfer("unsupported")
+        WechatFactoryShadow.supportApi = 0x28002d33
+        WechatFactoryShadow.accepted = false
+        transfer("rejected")
+        WechatFactoryShadow.accepted = true
+        transfer("accepted")
+        idle()
+        assertEquals(listOf("unsupported", "failed", "requested"), submissions)
+        assertTrue(otherEvents.isEmpty())
+        assertEquals(listOf("preflight", "submission", "submission"), events.map { it.getString("stage") })
+        assertEquals(listOf("unsupported", "rejected", "accepted"), events.map { it.getString("requestId") })
+        assertTrue(events.all { it.getString("event") == "transfer_diagnostic" && it.getString("platform") == "android" })
+        assertFalse(events[0].has("sdkAccepted"))
+        assertFalse(events[1].getBoolean("sdkAccepted"))
+        assertTrue(events[2].getBoolean("sdkAccepted"))
+        assertTrue(events[2].getBoolean("checkArgsPassed"))
+        assertTrue(events[2].getLong("elapsedMs") >= 0L)
+
+        WechatFactoryShadow.response = WXOpenBusinessView.Resp().apply {
+            transaction = WechatFactoryShadow.sent.last().transaction
+            businessType = "requestMerchantTransfer"
+            errCode = -2
+            errStr = "private SDK message"
+            extMsg = """{"result":"cancel","extra":"private SDK data"}"""
+        }
+        assertTrue(client.handleIntent(Intent()))
+        idle()
+        val callback = events.single { it.optString("stage") == "callback" }
+        assertEquals("accepted", callback.getString("requestId"))
+        assertEquals("cancel", callback.getString("pageResult"))
+        assertEquals(-2, callback.getInt("errorCode"))
+        assertTrue(callback.getBoolean("transactionMatched"))
+        assertFalse(callback.has("errorMessage"))
+        assertFalse(callback.has("extMsg"))
+        assertFalse(callback.has("transaction"))
+        assertTrue(otherEvents.isEmpty())
+        assertEquals("accepted", events.single { it.optString("kind") == "merchant_transfer" }.getString("requestId"))
+    }
+
+    @Test fun queuedTransferDiagnosticCannotMoveToReplacementModuleListener() {
+        val module = AndroidWechatModule(client)
+        val first = mutableListOf<JSONObject>()
+        val replacement = mutableListOf<JSONObject>()
+        val listen = """{"transferDiagnostics":true}"""
+        module.call("listen", listen) { first += JSONObject(it as String) }
+        val request = """{"requestId":"transfer","merchantId":"merchant","appId":"app-id","packageValue":"package"}"""
+        module.call("transfer", request) { }
+        module.call("listen", listen) { replacement += JSONObject(it as String) }
+        idle()
+        assertTrue(first.isEmpty())
+        assertTrue(replacement.isEmpty())
+    }
+
     @Test fun backgroundTransferAndCancelAreSerialized() {
         background { client.openMerchantTransfer("transfer", "merchant", "app-id", "package") }
         idle()
@@ -633,12 +754,17 @@ class WechatFactoryShadow {
         var registrationAccepted = true
         var handled = true
         var accepted = true
+        var installed = true
         var supportApi = 0x28002d33
         var handleFailure = false
+        var sendFailure = false
         var response: BaseResp? = null
         private var handler: IWXAPIEventHandler? = null
         val sent = mutableListOf<BaseReq>()
-        fun reset() { created = 0; registrations = 0; registrationAccepted = true; handled = true; accepted = true; supportApi = 0x28002d33; handleFailure = false; response = null; handler = null; sent.clear() }
+        fun reset() {
+            created = 0; registrations = 0; registrationAccepted = true; handled = true; accepted = true; installed = true
+            supportApi = 0x28002d33; handleFailure = false; sendFailure = false; response = null; handler = null; sent.clear()
+        }
         fun respond(resp: BaseResp) { requireNotNull(handler).onResp(resp) }
         @JvmStatic @Implementation
         fun createWXAPI(context: Context, appId: String, checkSignature: Boolean): IWXAPI {
@@ -647,9 +773,9 @@ class WechatFactoryShadow {
                 assertMain()
                 when (method.name) {
                     "registerApp" -> { registrations++; registrationAccepted }
-                    "isWXAppInstalled" -> true
+                    "isWXAppInstalled" -> installed
                     "getWXAppSupportAPI" -> supportApi
-                    "sendReq" -> { sent.add(args!![0] as BaseReq); accepted }
+                    "sendReq" -> { if (sendFailure) error("SDK send failed"); sent.add(args!![0] as BaseReq); accepted }
                     "handleIntent" -> { if (handleFailure) error("SDK handler failed"); handler = args!![1] as IWXAPIEventHandler; response?.let { handler!!.onResp(it) }; handled }
                     else -> error("Unexpected SDK call: ${method.name}")
                 }

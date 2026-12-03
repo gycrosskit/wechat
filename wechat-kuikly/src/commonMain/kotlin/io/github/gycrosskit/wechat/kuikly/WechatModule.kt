@@ -17,6 +17,8 @@ import kotlin.io.encoding.ExperimentalEncodingApi
 class WechatModule : Module(), WechatClient {
     /** 暴露真实平台归属能力，宿主无需再次判断 Android/iOS/OHOS。 */
     val supportsTransferReceiptOwnership: Boolean get() = supportsMerchantTransferReceiptOwnership
+    /** Set before attach to opt in to diagnostics on this Renderer. */
+    var transferDiagnostics: ((WechatTransferDiagnosticEvent) -> Unit)? = null
     private var listener: WechatListener? = null
     private var listening: CallbackRef? = null
     private val callbacks = mutableMapOf<String, CallbackRef>()
@@ -30,8 +32,16 @@ class WechatModule : Module(), WechatClient {
         if (disposed) return
         this.listener = listener
         if (listening != null) return
-        listening = toNative(true, "listen", JSONObject().apply { restoredRequestId?.let { put("restoredRequestId", it) } }.toString(), { payload ->
+        val options = JSONObject().apply {
+            restoredRequestId?.let { put("restoredRequestId", it) }
+            if (transferDiagnostics != null) put("transferDiagnostics", true)
+        }
+        listening = toNative(true, "listen", options.toString(), { payload ->
             if (disposed || payload == null) return@toNative
+            if (payload.optString("event") == "transfer_diagnostic") {
+                payload.transferDiagnostic()?.let { transferDiagnostics?.invoke(it) }
+                return@toNative
+            }
             // 替换已受理旧轮是本地控制事件，不伪造微信 SDK 最终回执。
             if (payload.optString("status") == "cancelled") {
                 val id = payload.optString("requestId").takeIf(String::isNotBlank) ?: return@toNative
@@ -171,7 +181,7 @@ class WechatModule : Module(), WechatClient {
         submissions.values.toList().forEach { it.continuation.cancel() }; submissions.clear()
         toNative(false, "unlisten", "{}", null, false)
         listening?.let(::removeCallback); listening = null
-        callbacks.values.forEach(::removeCallback); callbacks.clear(); listener = null
+        callbacks.values.forEach(::removeCallback); callbacks.clear(); listener = null; transferDiagnostics = null
         cancellations.values.forEach(::removeCallback); cancellations.clear()
     }
     private fun sceneValue(scene: WechatScene): String = if (scene == WechatScene.TIMELINE) "timeline" else "session"
@@ -181,6 +191,66 @@ class WechatModule : Module(), WechatClient {
         private const val MAX_IMAGE = 25 * 1024 * 1024
     }
 }
+
+/** Sanitized native observation. Callback attribution never creates business receipt ownership. */
+data class WechatTransferDiagnosticEvent(
+    val platform: String,
+    val stage: String,
+    val status: String,
+    val reason: String?,
+    val elapsedMs: Long?,
+    val requestId: String?,
+    val sdkAccepted: Boolean?,
+    val checkArgsPassed: Boolean?,
+    val supportApi: Int?,
+    val installed: Boolean?,
+    val supported: Boolean?,
+    val errorCode: Int?,
+    val pageResult: String?,
+    val attribution: WechatAttribution?,
+    val callbackHandled: Boolean?,
+    val callbackSource: String?,
+)
+
+private fun JSONObject.transferDiagnostic(): WechatTransferDiagnosticEvent? {
+    val platform = optString("platform").takeIf { it in setOf("android", "ios", "ohos") } ?: return null
+    val stage = optString("stage")
+    val accepted = optionalBoolean("sdkAccepted")
+    val handled = optionalBoolean("callbackHandled")
+    val page = optString("pageResult").takeIf { it in setOf("success", "fail", "cancel") }
+    val code = opt("errorCode")?.toString()?.toIntOrNull()
+    val status = when (stage) {
+        "preflight" -> if (optString("reason").isBlank()) "passed" else "failed"
+        "submission" -> if (accepted == true) "requested" else "failed"
+        "callback" -> when (WechatTransferPageStatus.from(code ?: 0, page)) {
+            WechatTransferPageStatus.SUCCESS -> "success"
+            WechatTransferPageStatus.FAILED -> "fail"
+            WechatTransferPageStatus.CANCELLED -> "cancel"
+            WechatTransferPageStatus.UNKNOWN -> "unknown"
+        }
+        "callback_handled" -> when (handled) { true -> "handled"; false -> "rejected"; null -> "unknown" }
+        else -> return null
+    }
+    val id = optString("requestId").takeIf { it.isNotBlank() && it.length <= 128 }
+    val attribution = if (stage != "callback") null
+        else if (platform != "ios" && optionalBoolean("transactionMatched") == true && id != null) WechatAttribution.VERIFIED
+        else WechatAttribution.UNATTRIBUTED
+    val reason = optString("reason").takeIf { it in setOf(
+        "invalid_request", "not_installed", "unsupported", "registration_failed", "request_check_failed",
+        "send_rejected", "sdk_exception", "callback_duplicate", "callback_rejected", "unmatched_transaction",
+        "pending_state", "transaction_collision",
+    ) } ?: if (stage == "callback" && platform != "ios" && attribution == WechatAttribution.UNATTRIBUTED)
+        "unmatched_transaction" else null
+    return WechatTransferDiagnosticEvent(
+        platform, stage, status, reason, opt("elapsedMs")?.toString()?.toLongOrNull()?.takeIf { it >= 0 },
+        id.takeUnless { attribution == WechatAttribution.UNATTRIBUTED || stage == "callback_handled" },
+        accepted, optionalBoolean("checkArgsPassed"), opt("supportApi")?.toString()?.toIntOrNull(),
+        optionalBoolean("installed"), optionalBoolean("supported"), code, page, attribution, handled,
+        optString("callbackSource").takeIf { it == "open_url" || it == "universal_link" },
+    )
+}
+
+private fun JSONObject.optionalBoolean(key: String): Boolean? = opt(key)?.toString()?.toBooleanStrictOrNull()
 
 /** 规范 Base64 语法与补位；实际解码仅在原生边界执行，各端接收相同编码。 */
 private fun normalizeImageBase64(value: String, maximumBytes: Int): String? {

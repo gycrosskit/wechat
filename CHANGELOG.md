@@ -1,5 +1,11 @@
 # 更新记录
 
+## 1.1.4
+
+- 三端 Kuikly 新增可选商家转账诊断，记录能力检查、SDK 提交、页面回执和归属。业务回执独立交付。
+- Android 微信 SDK 升至 `6.8.40`，iOS 升至 `2.1.0`，鸿蒙保持 `1.0.23`。
+- Android 与鸿蒙按 transaction 验证回执归属。iOS 页面回执保留 `UNATTRIBUTED`。
+
 ## 1.1.3（渠道统一候选，未发布）
 
 - Maven、Git Pod/SPM、HAR 与私有 OHPM 使用同一版本；旧 Tag、制品与摘要保持不变。

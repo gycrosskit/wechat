@@ -1,6 +1,21 @@
 import { KRAny, KuiklyRenderBaseModule, KuiklyRenderCallback } from '@kuikly-open/render';
-import { WechatClient, WechatReceipt, WechatStatus } from './WechatClient';
-interface Args { requestId: string; recipientId?: string; senderOpenId?: string; data: string; scene: string; url: string; title: string; description: string; thumbnail: string; merchantId: string; appId: string; packageValue: string; restoredRequestId: string; }
+import { WechatClient, WechatReceipt, WechatStatus, WechatTransferDiagnostic } from './WechatClient';
+interface Args { requestId: string; recipientId?: string; senderOpenId?: string; data: string; scene: string; url: string; title: string; description: string; thumbnail: string; merchantId: string; appId: string; packageValue: string; restoredRequestId: string; transferDiagnostics?: boolean; }
+interface TransferDiagnosticPayload {
+  event: string;
+  platform: string;
+  stage: string;
+  requestId?: string;
+  reason?: string;
+  sdkAccepted?: boolean;
+  checkArgsPassed?: boolean;
+  installed?: boolean;
+  errorCode?: number;
+  pageResult?: string;
+  transactionMatched?: boolean;
+  callbackHandled?: boolean;
+  elapsedMs?: number;
+}
 /** 页面 owner 桥；只交付本页持有的请求 ID，销毁取消等待但不接管其他页请求。 */
 export class WechatModule extends KuiklyRenderBaseModule {
   /** Kuikly 原生注册名。 */
@@ -12,6 +27,8 @@ export class WechatModule extends KuiklyRenderBaseModule {
   private listenerAttached: boolean = false;
   private restoredRequestId: string = '';
   private destroyed: boolean = false;
+  private transferDiagnostics: boolean = false;
+  private listenerGeneration: number = 0;
   private ids: Set<string> = new Set();
   private submitting: Map<string, Args> = new Map();
   private response = (receipt: WechatReceipt): void => { if (!this.destroyed && this.ids.delete(receipt.requestId)) { this.listener?.(receipt); } };
@@ -30,7 +47,13 @@ export class WechatModule extends KuiklyRenderBaseModule {
     if (method === 'listen') {
       this.listenRequested = true; this.listenerAttached = false; this.listener = callback;
       this.restoredRequestId = '';
-      try { this.restoredRequestId = (JSON.parse(typeof params === 'string' ? params : '{}') as Args)?.restoredRequestId ?? ''; } catch (_) {}
+      this.transferDiagnostics = false;
+      this.listenerGeneration++;
+      try {
+        const options = JSON.parse(typeof params === 'string' ? params : '{}') as Args;
+        this.restoredRequestId = options?.restoredRequestId ?? '';
+        this.transferDiagnostics = options?.transferDiagnostics === true;
+      } catch (_) {}
       this.configure(callback); return null;
     }
     let args: Args;
@@ -87,7 +110,26 @@ export class WechatModule extends KuiklyRenderBaseModule {
     if (!this.listenerAttached) {
       if (typeof this.restoredRequestId === 'string' && client.canResume(this.restoredRequestId, this.response)) { this.ids.add(this.restoredRequestId); }
       this.listenerAttached = true;
-      client.addListener(this.response, this.ids, this.submitted);
+      const generation = this.listenerGeneration;
+      client.addListener(this.response, this.ids, this.submitted, this.transferDiagnostics && this.listener ? (event: WechatTransferDiagnostic) => {
+        if (this.destroyed || !this.listenerAttached || this.listenerGeneration !== generation) { return; }
+        const payload: TransferDiagnosticPayload = {
+          event: 'transfer_diagnostic',
+          platform: 'ohos',
+          stage: event.phase,
+          requestId: event.requestId,
+          reason: event.failureStage,
+          sdkAccepted: event.sdkAccepted,
+          checkArgsPassed: event.checkArgsPassed,
+          installed: event.installed,
+          errorCode: event.errorCode,
+          pageResult: event.pageResult,
+          transactionMatched: event.transactionMatched,
+          callbackHandled: event.callbackHandled,
+          elapsedMs: event.elapsedMs
+        };
+        this.listener?.(payload);
+      } : null);
     }
     return client;
   }

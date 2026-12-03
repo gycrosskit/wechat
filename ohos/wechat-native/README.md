@@ -1,6 +1,6 @@
 # GY CrossKit Wechat Native
 
-本包版本为 **1.1.2**，Maven（core/Kuikly）复用 `1.1.0`，iOS Git Pod/SPM 为 `native-1.1.1`。OHPM 发布、Registry 安装和设备业务分别验收；源码版本声明不代表公开渠道已可用。
+本包版本为 **1.1.4**，配套 Maven（core/Kuikly）`1.1.4` 与 iOS Git Pod/SPM `native-1.1.4`。发版后按各渠道的精确版本验证安装。
 
 HarmonyOS 微信授权、图片/网页分享与商家转账确认页入口，依赖 `@tencent/wechat_open_sdk` `1.0.23`、Kuikly Renderer `2.29.1`，要求 API 22。
 
@@ -8,18 +8,21 @@ HarmonyOS 微信授权、图片/网页分享与商家转账确认页入口，依
 
 ```sh
 # 仅 Registry 精确版本已上架、可安装后使用。
-ohpm install @gycrosskit/wechat-native@1.1.2
+ohpm install @gycrosskit/wechat-native@1.1.4
 ```
 
 候选发布后从私有 OHPM 安装精确版本，核对 Jenkins 发布回执、Registry 下载字节和安装结果。
 
 在 EntryAbility 配置唯一 `WechatClient` 并转交 Want；初始化前可调用 `forwardWant`。恢复使用宿主同步原子可信 `WechatRequestStore`，不能从页面或回跳恢复 transaction/state；监听与页面结束需成对取消、移除和 dispose。
 
+宿主可用 `configure` 的第四个参数接收商家转账诊断，覆盖首次配置时回放的 Want。在役实例可设置 `transferDiagnostics`。诊断包含提交结果、SDK 错误码和确认页结果，`transactionMatched` 标记回执是否关联当前请求。SDK 错误描述只供本机排查，日志应选用错误码和固定类别。
+Kuikly 的 `listen` 可传入 `transferDiagnostics: true`，通过原监听接收 `transfer_diagnostic` 事件。带请求 ID 的事件交给该请求的监听者，无请求 ID 的事件仅交给唯一开启诊断的监听。诊断包含 SDK 提交耗时，错误描述留在原生层。
+
 普通图片分享在 SDK 受理后释放提交占用，不产生业务分享回执。文件在已交 SDK 后保留至精确匹配的图片回执；缺回执时等待系统缓存清理，不通过取消或定时器提前删除。
 
 图片使用纯 Base64 PNG/JPEG，最大 25 MiB；指定联系人返回 `unsupported`，不降级普通好友。`requested` 不表示业务成功，转账页面回执不表示到账。
 
-完整 API、接线和许可见[仓库 README](https://github.com/gycrosskit/wechat/blob/har-1.1.2/README.md)。
+完整 API、接线和许可见[仓库 README](https://github.com/gycrosskit/wechat#readme)。
 
 ## 请求与回执归属
 

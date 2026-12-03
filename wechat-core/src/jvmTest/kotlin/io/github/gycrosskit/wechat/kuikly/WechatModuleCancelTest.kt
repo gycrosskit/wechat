@@ -20,6 +20,65 @@ class WechatModuleCancelTest {
         put("requestId", id); put("kind", "authorization"); put("errorCode", 0); put("authorizationCode", "code")
     }
 
+    @Test fun transferDiagnosticsPreserveMissingValuesAndStaySeparateFromBusinessReceipts() = runBlocking {
+        val module = WechatModule()
+        val listener = Listener()
+        val diagnostics = mutableListOf<WechatTransferDiagnosticEvent>()
+        module.transferDiagnostics = { diagnostics += it }
+        module.attach(listener)
+        val listen = module.calls.first()
+        assertTrue(listen.params.toString().contains("transferDiagnostics=true"))
+        val waiting = async(start = CoroutineStart.UNDISPATCHED) {
+            module.awaitSubmission("original", WechatKind.MERCHANT_TRANSFER) {
+                openMerchantTransfer("original", "merchant", "app", "package")
+            }
+        }
+        val submit = module.calls.last()
+        fun event(platform: String, stage: String) = JSONObject().apply {
+            put("event", "transfer_diagnostic")
+            put("platform", platform)
+            put("stage", stage)
+            put("requestId", "original")
+        }
+        listen.deliver(event("android", "preflight").apply {
+            put("reason", "unsupported")
+            put("supportApi", 100)
+        })
+        listen.deliver(event("android", "submission").apply {
+            put("reason", "send_rejected")
+            put("checkArgsPassed", true)
+            put("sdkAccepted", false)
+            put("elapsedMs", 0)
+        })
+        listen.deliver(event("ios", "callback").apply {
+            put("transactionMatched", true)
+            put("errorCode", 0)
+            put("pageResult", "cancel")
+        })
+        listen.deliver(event("ohos", "callback").apply {
+            put("transactionMatched", true)
+            put("errorCode", -1)
+            put("pageResult", "fail")
+        })
+        assertFalse(waiting.isCompleted)
+        assertTrue(listener.receipts.isEmpty())
+        assertNull(diagnostics[0].sdkAccepted)
+        assertEquals(100, diagnostics[0].supportApi)
+        assertEquals(false, diagnostics[1].sdkAccepted)
+        assertEquals(true, diagnostics[1].checkArgsPassed)
+        assertEquals(0L, diagnostics[1].elapsedMs)
+        assertEquals(WechatAttribution.UNATTRIBUTED, diagnostics[2].attribution)
+        assertNull(diagnostics[2].requestId)
+        assertEquals("cancel", diagnostics[2].status)
+        assertEquals(WechatAttribution.VERIFIED, diagnostics[3].attribution)
+        assertEquals("original", diagnostics[3].requestId)
+        submit.deliver(status("requested"))
+        assertEquals(WechatStatus.REQUESTED, withTimeout(1_000) { waiting.await() })
+        module.dispose()
+        listen.deliver(event("ios", "callback"))
+        assertEquals(4, diagnostics.size)
+    }
+
     @Test fun base64ImagesCrossBridgeWithoutDecodingOrReencodingAndRespectCallerLimit() {
         val module = WechatModule(); val listener = Listener(); module.attach(listener)
         val valid = listOf("AQ==", "AQ", " A Q = = ", "data:image/png;base64,AQ==")

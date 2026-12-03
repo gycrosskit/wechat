@@ -3,14 +3,15 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const ts = require(process.env.TYPESCRIPT_PATH || '/Applications/DevEco-Studio.app/Contents/tools/hvigor/hvigor/node_modules/typescript');
 const sentContexts = [], factoryContexts = [];
-let seq = 0, installed = true, accepted = true, pendingSend, packingGate, failSourceRelease = false, sent = [], files = new Set(), removed = 0, released = 0, writes = 0;
-class Base { checkArgs() { return true; } }
+let seq = 0, installed = true, validArgs = true, accepted = true, uptimeMs = 10, pendingSend, packingGate, failSourceRelease = false, sent = [], files = new Set(), removed = 0, released = 0, writes = 0;
+class Base { checkArgs() { return validArgs; } }
 class Auth extends Base {} class Share extends Base {} class Transfer extends Base {}
 const wx = { BaseReq: Base, SendAuthReq: Auth, SendAuthResp: class {}, SendMessageToWXReq: Share, SendMessageToWXResp: class {}, OpenBusinessViewReq: Transfer, OpenBusinessViewResp: class {}, WXImageObject: class {}, WXWebpageObject: class {}, WXMediaMessage: class {}, Log: { setLogImpl() {} },
-WXAPIFactory: { createWXAPI: (_appId, context) => (factoryContexts.push(context), ({ setPayReportEnabled() {}, handleWant: (want, handler) => { if (!want.verified) return false; handler.onResp(want.response); return true; }, isWXAppInstalled: () => installed, sendReq: async (_ctx, req) => { sentContexts.push(_ctx); sent.push(req); if (accepted === 'delay') return new Promise(resolve => { pendingSend = resolve; }); return accepted; } })) } };
+WXAPIFactory: { createWXAPI: (_appId, context) => (factoryContexts.push(context), ({ setPayReportEnabled() {}, handleWant: (want, handler) => { if (!want.verified) return false; handler.onResp(want.response); return true; }, isWXAppInstalled: () => installed, sendReq: async (_ctx, req) => { sentContexts.push(_ctx); sent.push(req); if (accepted === 'delay') return new Promise(resolve => { pendingSend = resolve; }); if (accepted === 'throw') throw Error('private SDK exception'); return accepted; } })) } };
 Share.WXSceneTimeline = 1; Share.WXSceneSession = 0;
 const sdk = {
  '@tencent/wechat_open_sdk': wx, '@kit.AbilityKit': {},
+ '@kit.BasicServicesKit': { systemDateTime: { TimeType: { STARTUP: 0 }, getUptime: () => uptimeMs } },
  '@kit.CryptoArchitectureKit': { cryptoFramework: { createRandom: () => ({ generateRandomSync: n => ({ data: Buffer.alloc(n, ++seq) }) }) } },
  '@kit.ArkTS': { util: { TextEncoder: class { encodeInto(value) { return new Uint8Array(Buffer.from(value, 'utf8')); } }, generateRandomUUID: () => `tx-${++seq}`, Base64Helper: class { encodeToStringSync(x) { return Buffer.from(x).toString('base64'); } decodeSync(x) { if (x === 'bad') throw Error('bad'); return new Uint8Array(Buffer.from(x, 'base64')); } } }, url: { URL } },
  '@kit.CoreFileKit': { fileUri: { getUriFromPath: x => x }, fileIo: { OpenMode: { CREATE: 1, WRITE_ONLY: 2, TRUNC: 4 }, open: async p => { files.add(p); return { fd: p }; }, close: async () => {}, write: async (_fd, bytes) => { writes++; return Math.min(2, bytes.byteLength); }, unlink: async p => { files.delete(p); removed++; } } },
@@ -69,11 +70,46 @@ const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve()
  assert.equal(await client.shareWebPage('25m', 'https://example.com', '', '', Buffer.alloc(25 * 1024 * 1024).toString('base64'), 'session'), 'requested');
  const largeThumb = sent.at(-1); client.onResp(response(wx.SendMessageToWXResp, largeThumb));
  assert.equal(await client.shareImage('scene-invalid', 'aA==', 'other'), 'invalid_content');
+ const diagnostics = [];
+ client.transferDiagnostics = event => { diagnostics.push(event); throw Error('diagnostic observer'); };
  assert.equal(await client.openMerchantTransfer('transfer', 'merchant', 'app', ' p=+&\u4e2d '), 'requested');
  const transfer = sent.at(-1); assert.equal(transfer.businessType, 'requestMerchantTransfer');
  assert(transfer.query.endsWith('package=%20p%3D%2B%26%E4%B8%AD%20'));
- client.onResp(response(wx.OpenBusinessViewResp, transfer, { businessType: 'requestMerchantTransfer', extMsg: '{"result":"success"}' }));
+ assert.equal(diagnostics.at(-1).sdkAccepted, true);
+ assert.equal(client.handleWant({ verified: false }), false); await flush();
+ assert.equal(diagnostics.at(-1).phase, 'callback_handled'); assert.equal(diagnostics.at(-1).callbackHandled, false);
+ const beforeTransferReceipt = receipts.length;
+ client.onResp(response(wx.OpenBusinessViewResp, { transaction: 'stale' }, {
+  businessType: 'requestMerchantTransfer', errCode: -1, errStr: 'SDK rejected', extMsg: '{"result":"fail","private":"omit"}'
+ }));
+ await flush();
+ assert.equal(diagnostics.at(-1).transactionMatched, false); assert.equal(diagnostics.at(-1).requestId, undefined);
+ assert.equal(diagnostics.at(-1).errorCode, -1); assert.equal(diagnostics.at(-1).errorMessage, 'SDK rejected');
+ assert.equal(diagnostics.at(-1).pageResult, 'fail'); assert(!('extMsg' in diagnostics.at(-1)));
+ assert.equal(receipts.length, beforeTransferReceipt); assert.equal(client.canResume('transfer'), true);
+ client.handleWant({ verified: true, response: response(wx.OpenBusinessViewResp, transfer, {
+  businessType: 'requestMerchantTransfer', extMsg: '{"result":"success"}'
+ }) });
+ await flush();
+ const matchedDiagnostic = diagnostics.at(-2);
+ assert.equal(matchedDiagnostic.transactionMatched, true); assert.equal(matchedDiagnostic.requestId, 'transfer');
+ assert.equal(diagnostics.at(-1).callbackHandled, true);
  assert.equal(receipts.at(-1).pageResult, 'success'); assert(!('paid' in receipts.at(-1)));
+ validArgs = false;
+ assert.equal(await client.openMerchantTransfer('invalid-sdk-args', 'merchant', 'app', 'package'), 'invalid_content');
+ assert.equal(diagnostics.at(-1).failureStage, 'request_check_failed'); assert.equal(diagnostics.at(-1).sdkAccepted, undefined);
+ assert.equal(diagnostics.at(-1).checkArgsPassed, false); assert.equal(diagnostics.at(-1).installed, true);
+ validArgs = true; accepted = false;
+ assert.equal(await client.openMerchantTransfer('rejected-transfer', 'merchant', 'app', 'package'), 'failed');
+ assert.equal(diagnostics.at(-1).failureStage, 'send_rejected'); assert.equal(diagnostics.at(-1).sdkAccepted, false);
+ accepted = 'throw';
+ assert.equal(await client.openMerchantTransfer('throwing-transfer', 'merchant', 'app', 'package'), 'failed');
+ assert.equal(diagnostics.at(-1).failureStage, 'sdk_exception'); assert.equal(diagnostics.at(-1).errorMessage, undefined);
+ accepted = true; installed = false;
+ assert.equal(await client.openMerchantTransfer('missing-wechat-transfer', 'merchant', 'app', 'package'), 'not_installed');
+ assert.equal(diagnostics.at(-1).phase, 'preflight'); assert.equal(diagnostics.at(-1).failureStage, 'not_installed');
+ assert.equal(diagnostics.at(-1).installed, false);
+ installed = true; client.transferDiagnostics = null;
  assert.equal(await client.shareImage('image', 'aGVsbG8=', 'timeline'), 'requested');
  assert.equal(files.size, 1); assert.equal(writes, 3);
  const img = sent.at(-1); assert.equal(img.scene, 1);
@@ -179,8 +215,11 @@ const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve()
  fourth.handleWant({ verified: true, response: response(wx.OpenBusinessViewResp, coldTransfer, { businessType: 'wrong', extMsg: '{"result":"success"}' }) }); assert.equal(cancelled.length, 0);
  fourth.handleWant({ verified: true, response: response(wx.OpenBusinessViewResp, coldTransfer, { businessType: 'requestMerchantTransfer', extMsg: '{"result":"success"}' }) });
  assert.equal(cancelled.length, 1); assert.equal(cancelled[0].requestId, 'cold-transfer'); assert.equal(cancelled[0].pageResult, 'success'); assert(!('paid' in cancelled[0]));
- const Fifth = fresh(); const fifth = Fifth.configure('host-app-id', { cacheDir: '/tmp' }, store);
- fifth.handleWant({ verified: true, response: response(wx.OpenBusinessViewResp, coldTransfer, { businessType: 'requestMerchantTransfer', extMsg: '{"result":"success"}' }) });
+ const Fifth = fresh(); const coldDiagnostics = [];
+ Fifth.forwardWant({ verified: true, response: response(wx.OpenBusinessViewResp, coldTransfer, { businessType: 'requestMerchantTransfer', extMsg: '{"result":"success"}' }) });
+ const fifth = Fifth.configure('host-app-id', { cacheDir: '/tmp' }, store, event => coldDiagnostics.push(event));
+ assert.equal(Fifth.configure('host-app-id', {}, undefined), fifth); await flush();
+ assert.equal(coldDiagnostics.length, 1); assert.equal(coldDiagnostics[0].transactionMatched, false);
  const transferReceipts = []; const transferListener = r => transferReceipts.push(r); fifth.addListener(transferListener);
  assert.equal(transferReceipts.length, 0, '跨进程旧转账回执不能创建新的可信归属'); fifth.removeListener(transferListener);
  assert.equal(await fifth.authorize('buffer-cancel'), 'requested'); const bufferedReq = sent.at(-1);
@@ -314,6 +353,50 @@ const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve()
    abaPage.onDestroy(); accepted = true;
  }
  console.log('Expanded SDK regressions: 10 scenarios passed (3 early receipts, active owner, release reservation, raw/module webpage cleanup failure, 3 cancel/reentry timings)');
+
+ // 诊断在回执清除 ID 前绑定原监听。并行页面仅接收属于自己的诊断。
+ const firstDiagnosticPage = makePage(), secondDiagnosticPage = makePage(), legacyPage = makePage();
+ const firstEvents = [], secondEvents = [], legacyEvents = [];
+ const diagnosticOptions = '{"transferDiagnostics":true}';
+ const transferArgs = (requestId) => JSON.stringify({ requestId, merchantId: 'merchant', appId: 'app', packageValue: 'private package' });
+ firstDiagnosticPage.call('listen', diagnosticOptions, value => firstEvents.push(value));
+ secondDiagnosticPage.call('listen', diagnosticOptions, value => secondEvents.push(value));
+ legacyPage.call('listen', '{}', value => legacyEvents.push(value));
+ accepted = 'delay';
+ firstDiagnosticPage.call('transfer', transferArgs('owned-diagnostics'), value => assert.equal(value.status, 'requested'));
+ await flush(); const diagnosticReq = sent.at(-1), diagnosticAck = pendingSend;
+ const diagnosticResponse = (transaction) => response(wx.OpenBusinessViewResp, { transaction }, {
+   businessType: 'requestMerchantTransfer', errCode: -2, errStr: 'SDK raw private detail', extMsg: '{"result":"cancel","extra":"private payload"}'
+ });
+ regressionClient.onResp(diagnosticResponse('foreign')); await flush();
+ assert.deepEqual(firstEvents, []); assert.deepEqual(secondEvents, []); assert.deepEqual(legacyEvents, []);
+ regressionClient.onResp(diagnosticResponse(diagnosticReq.transaction));
+ assert.equal(firstEvents[0].requestId, 'owned-diagnostics'); assert.equal(firstEvents[0].event, undefined);
+ uptimeMs += 46; diagnosticAck(true); await flush();
+ const matchedEvent = firstEvents[1], elapsedEvent = firstEvents[2];
+ assert.equal(matchedEvent.event, 'transfer_diagnostic'); assert.equal(matchedEvent.platform, 'ohos');
+ assert.equal(matchedEvent.stage, 'callback'); assert.equal(matchedEvent.transactionMatched, true);
+ assert.equal(matchedEvent.errorCode, -2); assert.equal(matchedEvent.pageResult, 'cancel');
+ assert.equal(matchedEvent.requestId, 'owned-diagnostics'); assert(!JSON.stringify(matchedEvent).includes('private'));
+ assert.equal(elapsedEvent.stage, 'submission'); assert.equal(elapsedEvent.requestId, 'owned-diagnostics');
+ assert.equal(elapsedEvent.elapsedMs, 46); assert.equal(elapsedEvent.sdkAccepted, true);
+ assert.equal(elapsedEvent.checkArgsPassed, true); assert.equal(elapsedEvent.installed, true);
+ assert.deepEqual(secondEvents, []); assert.deepEqual(legacyEvents, []);
+ secondDiagnosticPage.onDestroy();
+ regressionClient.onResp(diagnosticResponse('unmatched')); await flush();
+ assert.equal(firstEvents.at(-1).transactionMatched, false); assert.equal(firstEvents.at(-1).requestId, undefined);
+ assert.deepEqual(legacyEvents, []);
+ firstDiagnosticPage.call('transfer', transferArgs('diagnostic-listener-replaced'), value => assert.equal(value.status, 'requested'));
+ await flush(); const replacedAck = pendingSend, replacedReq = sent.at(-1);
+ const replacementDiagnosticEvents = [], oldEventCount = firstEvents.length;
+ firstDiagnosticPage.call('listen', diagnosticOptions, value => replacementDiagnosticEvents.push(value));
+ replacedAck(true); await flush();
+ assert.equal(firstEvents.length, oldEventCount); assert.deepEqual(replacementDiagnosticEvents, []);
+ regressionClient.onResp(diagnosticResponse(replacedReq.transaction)); await flush();
+ assert.equal(replacementDiagnosticEvents[0].requestId, 'diagnostic-listener-replaced');
+ assert.equal(replacementDiagnosticEvents[1].event, 'transfer_diagnostic');
+ firstDiagnosticPage.onDestroy(); legacyPage.onDestroy(); accepted = true;
+ console.log('OHOS transfer diagnostics: opted-in ownership, re-registration, unmatched receipts, elapsed SDK wait, and safe projection passed');
 
  // 回放中撤销/替换注册必须保留未消费项，包括同一函数的重注册和ID过滤。
  for (const mode of ['remove', 'replace', 'same-listener']) {

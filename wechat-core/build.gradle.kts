@@ -16,7 +16,7 @@ kotlin {
     ohosArm64()
     sourceSets {
         androidMain.dependencies {
-            implementation("com.tencent.mm.opensdk:wechat-sdk-android:6.8.34")
+            implementation("com.tencent.mm.opensdk:wechat-sdk-android:6.8.40")
 
         }
         androidUnitTest.dependencies {

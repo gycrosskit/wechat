@@ -29,14 +29,58 @@ public struct WechatReceipt {
     public var attribution: WechatAttribution = .unattributed
 }
 
+/// 转账诊断与业务回执独立。SDK 错误文本供现场排查，可能含敏感信息。
+public struct WechatTransferDiagnostic {
+    public let phase: String
+    public let requestID: String?
+    public let failureStage: String?
+    public let sdkAccepted: Bool?
+    public let errorCode: Int32?
+    public let errorMessage: String?
+    public let pageResult: String?
+    /// iOS SDK 无转账 transaction；nil 表示无法验证归属。
+    public let transactionMatched: Bool? = nil
+    /// 系统入口的处理结果，适用于微信回跳链路且无业务归属。
+    public let callbackHandled: Bool?
+    public let callbackSource: String?
+    public let installed: Bool?
+    public let supported: Bool?
+    /// 从提交到 SDK 返回的单调时钟耗时。
+    public let elapsedMs: Int?
+
+    init(phase: String, requestID: String? = nil, failureStage: String? = nil, sdkAccepted: Bool? = nil,
+         errorCode: Int32? = nil, errorMessage: String? = nil, pageResult: String? = nil,
+         callbackHandled: Bool? = nil, callbackSource: String? = nil,
+         installed: Bool? = nil, supported: Bool? = nil, elapsedMs: Int? = nil) {
+        self.phase = phase
+        self.requestID = requestID
+        self.failureStage = failureStage
+        self.sdkAccepted = sdkAccepted
+        self.errorCode = errorCode
+        self.errorMessage = errorMessage
+        self.pageResult = pageResult
+        self.callbackHandled = callbackHandled
+        self.callbackSource = callbackSource
+        self.installed = installed
+        self.supported = supported
+        self.elapsedMs = elapsedMs
+    }
+}
+
+public typealias WechatTransferDiagnosticSink = (WechatTransferDiagnostic) -> Void
+
 /// 宿主持有唯一实例；所有入口和回调在主线程。注册前由宿主决定隐私授权。
 public final class WechatClient: NSObject, WXApiDelegate {
+    /// 主线程可选观察者；提交和回执照常交付，无业务归属的系统入口会单独报告。
+    public var transferDiagnostics: WechatTransferDiagnosticSink?
+
     private let session: WechatSession
     private let submitted: (String, String) -> Void
     private struct ModuleListener {
         let owns: (String) -> Bool
         let submitted: (String, String) -> Void
         let receipt: (WechatReceipt) -> Void
+        let transferDiagnosticSink: (() -> WechatTransferDiagnosticSink?)?
     }
     private var moduleListeners: [UUID: ModuleListener] = [:]
     private var receipt: ((WechatReceipt) -> Void)?
@@ -106,9 +150,16 @@ public final class WechatClient: NSObject, WXApiDelegate {
     /// Main：按 Renderer 持有的 ID 过滤，不替换原宿主监听或重建 SDK client。
     @discardableResult public func addModuleListener(owns: @escaping (String) -> Bool,
         onSubmitted: @escaping (String, String) -> Void, onReceipt: @escaping (WechatReceipt) -> Void) -> UUID {
+        addModuleListener(owns: owns, onSubmitted: onSubmitted, onReceipt: onReceipt, transferDiagnosticSink: nil)
+    }
+    /// Main：预先采集 Renderer 监听快照，提交回调释放 ID 后仍能发给原监听。
+    @discardableResult public func addModuleListener(owns: @escaping (String) -> Bool,
+        onSubmitted: @escaping (String, String) -> Void, onReceipt: @escaping (WechatReceipt) -> Void,
+        transferDiagnosticSink: (() -> WechatTransferDiagnosticSink?)?) -> UUID {
         precondition(Thread.isMainThread)
         let id = UUID()
-        moduleListeners[id] = ModuleListener(owns: owns, submitted: onSubmitted, receipt: onReceipt)
+        moduleListeners[id] = ModuleListener(owns: owns, submitted: onSubmitted, receipt: onReceipt,
+                                             transferDiagnosticSink: transferDiagnosticSink)
         var index = 0
         while moduleListeners[id] != nil && index < receipts.count {
             let value = receipts[index]
@@ -118,6 +169,23 @@ public final class WechatClient: NSObject, WXApiDelegate {
             } else { index += 1 }
         }
         return id
+    }
+    private typealias TransferDiagnosticDestination = (UUID, WechatTransferDiagnosticSink)
+    private func transferDiagnosticDestination(requestID: String?) -> TransferDiagnosticDestination? {
+        // 回执无归属时只选择一个可用监听，避免每个 Renderer 重复报告。
+        for (token, listener) in moduleListeners where requestID.map(listener.owns) ?? true {
+            if let sink = listener.transferDiagnosticSink?() { return (token, sink) }
+        }
+        return nil
+    }
+    private func reportTransferDiagnostic(_ value: WechatTransferDiagnostic, finish: () -> Void = {}) {
+        let destination = transferDiagnosticDestination(requestID: value.requestID)
+        finish()
+        deliverTransferDiagnostic(value, to: destination)
+    }
+    private func deliverTransferDiagnostic(_ value: WechatTransferDiagnostic, to destination: TransferDiagnosticDestination?) {
+        transferDiagnostics?(value)
+        if let (token, sink) = destination, moduleListeners[token] != nil { sink(value) }
     }
     /// Main：只移除这个 Renderer 的监听。
     public func removeModuleListener(_ id: UUID) { precondition(Thread.isMainThread); moduleListeners.removeValue(forKey: id) }
@@ -149,14 +217,17 @@ public final class WechatClient: NSObject, WXApiDelegate {
     /// Main 将 URL 交官方 SDK 验证；摘要去重但不保存包含 code 的原始 URL。
     public func handleOpenURL(_ url: URL) -> Bool {
         precondition(Thread.isMainThread)
-        guard registered else { return false }
-        return handleCallback(url) { WXApi.handleOpen(url, delegate: $0) }
+        let source = "open_url"
+        guard registered else { return reportCallback(source, handled: false, failureStage: "registration_failed") }
+        return handleCallback(url, source: source) { WXApi.handleOpen(url, delegate: $0) }
     }
     /// Main 将 Universal Link 交官方 SDK 验证并摘要去重。
     public func handleUniversalLink(_ activity: NSUserActivity) -> Bool {
         precondition(Thread.isMainThread)
-        guard registered, let url = activity.webpageURL else { return false }
-        return handleCallback(url) { WXApi.handleOpenUniversalLink(activity, delegate: $0) }
+        let source = "universal_link"
+        guard registered else { return reportCallback(source, handled: false, failureStage: "registration_failed") }
+        guard let url = activity.webpageURL else { return reportCallback(source, handled: false, failureStage: "invalid_request") }
+        return handleCallback(url, source: source) { WXApi.handleOpenUniversalLink(activity, delegate: $0) }
     }
     /// Main 开始 OAuth；生成安全随机 state 并严格匹配最终回执。
     public func authorize(requestID: String) {
@@ -208,7 +279,12 @@ public final class WechatClient: NSObject, WXApiDelegate {
     public func openMerchantTransfer(requestID: String, merchantID: String, appID: String, packageValue: String) {
         precondition(Thread.isMainThread)
         guard [merchantID, appID, packageValue].allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }),
-              let merchant = Self.encode(merchantID), let app = Self.encode(appID), let package = Self.encode(packageValue) else { notifySubmitted(requestID, "invalid_content"); return }
+              let merchant = Self.encode(merchantID), let app = Self.encode(appID), let package = Self.encode(packageValue) else {
+            reportTransferDiagnostic(.init(phase: "preflight", requestID: requestID, failureStage: "invalid_request")) {
+                notifySubmitted(requestID, "invalid_content")
+            }
+            return
+        }
         guard begin(requestID) else { return }
         let request = WXOpenBusinessViewReq()
         request.businessType = "requestMerchantTransfer"
@@ -227,7 +303,7 @@ public final class WechatClient: NSObject, WXApiDelegate {
     }
     public func onReq(_ req: BaseReq) {}
     public func onResp(_ resp: BaseResp) { onResp(resp, callbackDigest: nil) }
-    private func onResp(_ resp: BaseResp, callbackDigest: String?) {
+    private func onResp(_ resp: BaseResp, callbackDigest: String?, callbackSource: String? = nil) {
         precondition(Thread.isMainThread)
         if let auth = resp as? SendAuthResp {
             let submitting = session.submittingAuthorization(auth.state)
@@ -246,7 +322,14 @@ public final class WechatClient: NSObject, WXApiDelegate {
             finishCallback(callbackDigest, handled: true)
             let data = transfer.extMsg?.data(using: .utf8)
             let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
-            deliver(WechatReceipt(requestID: nil, kind: .merchantTransfer, errorCode: resp.errCode, authorizationCode: nil, pageResult: json?["result"] as? String))
+            let pageResult = json?["result"] as? String
+            let diagnosticPageResult = pageResult.flatMap { ["success", "fail", "cancel"].contains($0) ? $0 : nil }
+            let errorCode = resp.errCode
+            let errorMessage = resp.errStr
+            reportTransferDiagnostic(.init(phase: "callback", errorCode: errorCode, errorMessage: errorMessage,
+                                           pageResult: diagnosticPageResult, callbackSource: callbackSource)) {
+                deliver(WechatReceipt(requestID: nil, kind: .merchantTransfer, errorCode: errorCode, authorizationCode: nil, pageResult: pageResult))
+            }
         } else { finishCallback(callbackDigest, handled: true) }
     }
     private func finishCallback(_ digest: String?, handled: Bool) {
@@ -255,10 +338,21 @@ public final class WechatClient: NSObject, WXApiDelegate {
         if handled { callbackDigests.insert(digest) }
     }
     private func begin(_ id: String, state: String? = nil, sharing: WechatSession.ShareMode? = nil) -> Bool {
-        guard registered else { notifySubmitted(id, "failed"); return false }
-        guard WXApi.isWXAppInstalled() else { notifySubmitted(id, "not_installed"); return false }
-        guard WXApi.isWXAppSupport() else { notifySubmitted(id, "unsupported"); return false }
-        if let status = session.begin(id, state: state, sharing: sharing, onReplaced: { self.notifySubmitted($0, "cancelled") }) { notifySubmitted(id, status); return false }
+        func rejectPreflight(_ status: String, _ stage: String, installed: Bool? = nil, supported: Bool? = nil) -> Bool {
+            if state == nil && sharing == nil {
+                reportTransferDiagnostic(.init(phase: "preflight", requestID: id, failureStage: stage,
+                                               installed: installed, supported: supported)) { notifySubmitted(id, status) }
+            } else {
+                notifySubmitted(id, status)
+            }
+            return false
+        }
+        guard registered else { return rejectPreflight("failed", "registration_failed") }
+        guard WXApi.isWXAppInstalled() else { return rejectPreflight("not_installed", "not_installed", installed: false) }
+        guard WXApi.isWXAppSupport() else { return rejectPreflight("unsupported", "unsupported", installed: true, supported: false) }
+        if let status = session.begin(id, state: state, sharing: sharing, onReplaced: { self.notifySubmitted($0, "cancelled") }) {
+            return rejectPreflight(status, "invalid_request", installed: true, supported: true)
+        }
         return session.isSubmitting(id)
     }
     private func reject(_ id: String, _ status: String) { _ = session.cancel(id); notifySubmitted(id, status) }
@@ -277,21 +371,40 @@ public final class WechatClient: NSObject, WXApiDelegate {
     private func send(_ request: BaseReq, id: String) {
         guard session.isSubmitting(id) else { return }
         if request is SendMessageToWXReq, !session.dispatchedShare(id) { return }
+        let isTransfer = (request as? WXOpenBusinessViewReq)?.businessType == "requestMerchantTransfer"
+        // 业务取消会释放 ID，但仍需把迟到的 SDK 结果交给原监听诊断。
+        let destination = isTransfer ? transferDiagnosticDestination(requestID: id) : nil
+        let started = isTransfer ? DispatchTime.now() : nil
         WXApi.send(request) { [weak self] accepted in
+            let elapsedMs = started.map { Int((DispatchTime.now().uptimeNanoseconds - $0.uptimeNanoseconds) / 1_000_000) }
             DispatchQueue.main.async {
-                guard let self, self.session.submitted(id, accepted: accepted) else { return }
-                self.notifySubmitted(id, accepted ? "requested" : "failed")
+                guard let self else { return }
+                if self.session.submitted(id, accepted: accepted) {
+                    self.notifySubmitted(id, accepted ? "requested" : "failed")
+                }
+                if let elapsedMs {
+                    self.deliverTransferDiagnostic(.init(phase: "submission", requestID: id,
+                        failureStage: accepted ? nil : "send_rejected", sdkAccepted: accepted,
+                        installed: true, supported: true, elapsedMs: elapsedMs), to: destination)
+                }
             }
         }
     }
-    private func handleCallback(_ url: URL, handle: (WXApiDelegate) -> Bool) -> Bool {
+    private func reportCallback(_ source: String, handled: Bool, failureStage: String? = nil) -> Bool {
+        reportTransferDiagnostic(.init(phase: "callback_handled", failureStage: failureStage,
+                                       callbackHandled: handled, callbackSource: source))
+        return handled
+    }
+    private func handleCallback(_ url: URL, source: String, handle: (WXApiDelegate) -> Bool) -> Bool {
         // 只存摘要，不保留包含 OAuth code 或支付参数的原始 URL。
         let digest = SHA256.hash(data: Data(url.absoluteString.utf8)).map { String(format: "%02x", $0) }.joined()
-        guard !callbackDigests.contains(digest), callbacks[digest] == nil else { return false }
+        guard !callbackDigests.contains(digest), callbacks[digest] == nil else {
+            return reportCallback(source, handled: false, failureStage: "callback_duplicate")
+        }
         let callback = CallbackDelegate(request: { [weak self] in
             self?.finishCallback(digest, handled: true); self?.onReq($0)
         },
-            response: { [weak self] in self?.onResp($0, callbackDigest: digest) })
+            response: { [weak self] in self?.onResp($0, callbackDigest: digest, callbackSource: source) })
         callbacks[digest] = callback
         let accepted = handle(callback)
         if !accepted {
@@ -299,7 +412,7 @@ public final class WechatClient: NSObject, WXApiDelegate {
             // 同步回调可在交付时重入；旧 SDK 返回值不能撤销新代理。
             if callbacks[digest] === callback { callbacks.removeValue(forKey: digest) }
         }
-        return accepted
+        return reportCallback(source, handled: accepted, failureStage: accepted ? nil : "callback_rejected")
     }
     private static func encode(_ value: String) -> String? {
         value.addingPercentEncoding(withAllowedCharacters: CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"))

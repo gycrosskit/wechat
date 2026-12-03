@@ -38,7 +38,8 @@ target 'KuiklyRenderProbe' do
   end
 end
 POD
-(cd "$build_dir" && CP_HOME_DIR="$build_dir/cocoapods" pod install) >&2
+# CI reuses the CDN index, which can predate a newly pinned SDK version.
+(cd "$build_dir" && CP_HOME_DIR="$build_dir/cocoapods" pod install --repo-update) >&2
 native_scheme=${module_pod%%/*}
 native_scheme=${native_scheme:-OpenKuiklyIOSRender}
 xcodebuild -project "$build_dir/Pods/Pods.xcodeproj" -scheme "$native_scheme" \
