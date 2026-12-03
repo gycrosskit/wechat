@@ -1,3 +1,4 @@
+import CoreFoundation
 import Foundation
 import UIKit
 import OpenKuiklyIOSRender
@@ -19,6 +20,7 @@ public final class WechatModule: KRBaseModule {
     private var receivedBeforeSubmission = Set<String>()
     private var cancelling = Set<String>()
     private var listener: KuiklyRenderCallback?
+    private var diagnosticToken: UUID?
     private var bufferedAuthorization: WechatReceipt?
     private var queuedReceipts: [String: UUID] = [:]
     private var activationObserver: NSObjectProtocol?
@@ -48,17 +50,22 @@ public final class WechatModule: KRBaseModule {
               let args = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { deliver(["status": "invalid_content"], callback: callback); return }
         guard let client = nativeClient() else { if active { deliver(["status": "unsupported"], callback: callback) }; return }
         if method == "listen" {
+            let diagnostics = (args["transferDiagnostics"] as? NSNumber).map {
+                CFGetTypeID($0) == CFBooleanGetTypeID() && $0.boolValue
+            } ?? false
             let restored = (args["restoredRequestId"] as? String).flatMap { client.canResume(requestID: $0) ? $0 : nil }
             let register = withState { () -> Bool in
                 guard !invalidated, !released else { return false }
                 listener = callback
+                diagnosticToken = diagnostics && callback != nil ? UUID() : nil
                 if let restored { ids.insert(restored) }
                 return registration == nil
             }
             if register {
                 let token = client.addModuleListener(owns: { [ownership] in ownership.ids.contains($0) },
                     onSubmitted: { [weak self] in self?.submitted($0, status: $1) },
-                    onReceipt: { [weak self] in self?.receipt($0) })
+                    onReceipt: { [weak self] in self?.receipt($0) },
+                    transferDiagnosticSink: { [weak self] in self?.transferDiagnosticSink() })
                 let retained = withState { () -> Bool in
                     guard !invalidated, !released else { return false }
                     registration = token
@@ -174,6 +181,31 @@ public final class WechatModule: KRBaseModule {
         result["authorizationCode"] = value.authorizationCode; result["pageResult"] = value.pageResult
         if active { deliver(result, callback: delivery.callback, receiptDelivery: (delivery.id, delivery.token)) }
     }
+    private func transferDiagnosticSink() -> WechatTransferDiagnosticSink? {
+        guard hr_rootView != nil else { return nil }
+        let token = withState { () -> UUID? in
+            guard !invalidated, !released, listener != nil else { return nil }
+            return diagnosticToken
+        }
+        guard let token else { return nil }
+        // SDK completion 可能很晚，快照只保留监听代次，不持有 Renderer callback。
+        return { [weak self] value in
+            guard let self, let callback = self.withState({ self.diagnosticToken == token ? self.listener : nil }) else { return }
+            var result: [String: Any] = ["event": "transfer_diagnostic", "platform": "ios", "stage": value.phase]
+            result["reason"] = value.failureStage
+            result["requestId"] = value.requestID
+            result["sdkAccepted"] = value.sdkAccepted
+            result["errorCode"] = value.errorCode
+            result["pageResult"] = value.pageResult
+            result["callbackHandled"] = value.callbackHandled
+            result["callbackSource"] = value.callbackSource
+            result["installed"] = value.installed
+            result["supported"] = value.supported
+            result["elapsedMs"] = value.elapsedMs
+            if value.phase == "callback" || value.phase == "callback_handled" { result["attribution"] = "UNATTRIBUTED" }
+            self.deliver(result, callback: callback, diagnosticToken: token)
+        }
+    }
     private func flushAuthorization() {
         guard UIApplication.shared.applicationState == .active else { return }
         let pending = withState { () -> (WechatReceipt?, NSObjectProtocol?) in
@@ -184,9 +216,11 @@ public final class WechatModule: KRBaseModule {
         if let observer = pending.1 { NotificationCenter.default.removeObserver(observer) }
         if let value = pending.0 { receipt(value) }
     }
-    private func deliver(_ value: [String: Any], callback: KuiklyRenderCallback?, receiptDelivery: (id: String, token: UUID)? = nil) {
+    private func deliver(_ value: [String: Any], callback: KuiklyRenderCallback?, receiptDelivery: (id: String, token: UUID)? = nil,
+                         diagnosticToken: UUID? = nil) {
         KuiklyRenderThreadManager.performOnContextQueue { [weak self] in
             guard let self, self.active, self.hr_rootView != nil else { return }
+            if let diagnosticToken, !self.withState({ self.diagnosticToken == diagnosticToken }) { return }
             if let receiptDelivery {
                 let retained = self.withState { () -> Bool in
                     guard !self.invalidated, !self.released, self.queuedReceipts[receiptDelivery.id] == receiptDelivery.token else { return false }
@@ -214,7 +248,7 @@ public final class WechatModule: KRBaseModule {
         released = true
         let resources = (client, registration, ownership, activationObserver)
         activationObserver = nil; bufferedAuthorization = nil; queuedReceipts.removeAll()
-        client = nil; registration = nil; listener = nil
+        client = nil; registration = nil; listener = nil; diagnosticToken = nil
         submissions.removeAll(); receivedBeforeSubmission.removeAll(); cancelling.removeAll()
         return resources
     }

@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import com.tencent.mm.opensdk.constants.Build
 import com.tencent.mm.opensdk.modelbase.BaseReq
 import com.tencent.mm.opensdk.modelbase.BaseResp
@@ -22,31 +23,36 @@ import org.json.JSONObject
 
 actual val supportsMerchantTransferReceiptOwnership: Boolean = true
 
+private const val MERCHANT_TRANSFER = "requestMerchantTransfer"
+
 /** 宿主 Application 持有唯一非空 appId 实例，固定 wxapi Activity 把 Intent 交给 handleIntent；后台入口自动排队到 Main，store 同步读写也在 Main。 */
 class AndroidWechatClient(context: Context, appId: String, listener: WechatListener? = null, store: WechatRequestStore? = null) : WechatClient {
     private val main = Handler(Looper.getMainLooper())
     private val images = Executors.newSingleThreadExecutor()
     private val session by lazy { checkMain(); WechatSession(store) }
     private class Owner(val listener: WechatListener)
-    private class Request(val id: String, val owner: Owner?) {
+    private class Request(val id: String, val owner: Owner?, val merchantTransfer: Boolean = false) {
         val transaction = UUID.randomUUID().toString()
         var cancelled = false
     }
+    private class ModuleRegistration(
+        val ids: Set<String>,
+        val diagnostics: ((WechatTransferDiagnostic) -> Unit)?,
+    )
     @Volatile private var desiredOwner = listener?.let(::Owner)
     private var activeOwner = desiredOwner
     private val queued = mutableMapOf<String, Request>()
     private val cancelledBeforeBegin = mutableSetOf<String>()
     private val currentRequests = mutableMapOf<WechatKind, Request>()
-    private val moduleListeners = mutableMapOf<WechatListener, Set<String>>()
+    private val moduleListeners = mutableMapOf<WechatListener, ModuleRegistration>()
     private val receipts = mutableListOf<Pair<WechatListener?, WechatReceipt>>()
     private val application = context.applicationContext
     private val api by lazy { checkMain(); WXAPIFactory.createWXAPI(application, appId, true) }
-    private val handler = object : IWXAPIEventHandler {
-        override fun onReq(req: BaseReq) = Unit
-        override fun onResp(resp: BaseResp) = onMain { handleResponse(resp) }
-    }
     private val registered by lazy { checkMain(); api.registerApp(appId) }
     init { require(appId.isNotBlank()) }
+
+    /** 可选排障观察者；事件在 Main 异步投递，独立于业务提交和回执。 */
+    @Volatile var transferDiagnostics: ((WechatTransferDiagnostic) -> Unit)? = null
 
     /** 替换提交监听；暂存回执只回放给原 listener 或此前无 owner 的回执。 */
     fun attach(listener: WechatListener) {
@@ -69,11 +75,15 @@ class AndroidWechatClient(context: Context, appId: String, listener: WechatListe
         onMain { if (desiredOwner == null) activeOwner = null }
     }
     /** Main：Renderer 只观察自己持有的 ID，不替换宿主 attach listener。ids 由该 Renderer 在 Main 维护。 */
-    fun addModuleListener(listener: WechatListener, ids: Set<String>) {
+    fun addModuleListener(listener: WechatListener, ids: Set<String>) = addModuleListener(listener, ids, null)
+
+    /** Main：可选诊断随本次 Renderer 注册生命周期投递。 */
+    fun addModuleListener(listener: WechatListener, ids: Set<String>, diagnostics: ((WechatTransferDiagnostic) -> Unit)?) {
         checkMain()
-        moduleListeners[listener] = ids
+        val registration = ModuleRegistration(ids, diagnostics)
+        moduleListeners[listener] = registration
         for (entry in receipts.toList()) {
-            if (moduleListeners[listener] !== ids) break
+            if (moduleListeners[listener] !== registration) break
             if (entry.second.requestId in ids) {
                 receipts.remove(entry)
                 listener.onReceipt(entry.second)
@@ -83,7 +93,7 @@ class AndroidWechatClient(context: Context, appId: String, listener: WechatListe
     /** Main：移除本 Renderer，不撤销宿主或其他 Renderer 的监听。 */
     fun removeModuleListener(listener: WechatListener) { checkMain(); moduleListeners.remove(listener) }
     /** Main：不同 Renderer 不能同时持有同一 ID。 */
-    fun hasModuleOwner(requestId: String): Boolean { checkMain(); return moduleListeners.values.any { requestId in it } }
+    fun hasModuleOwner(requestId: String): Boolean { checkMain(); return moduleListeners.values.any { requestId in it.ids } }
     /** Main：查询真实等待，receiver 遇到 SDK 异常时不能把仍在途的提交伪造成失败。 */
     fun hasPendingRequest(requestId: String): Boolean { checkMain(); return session.isCurrent(requestId) }
     /** Main：仅认领已由可信 store 恢复/缓冲且尚无 Renderer 持有的请求，不导入页面快照。 */
@@ -104,8 +114,33 @@ class AndroidWechatClient(context: Context, appId: String, listener: WechatListe
     }
     private fun handleIntentOnMain(intent: Intent): Boolean {
         checkMain()
-        registered // 冷启动回跳也先尝试注册；注册结果不替代 SDK handleIntent 的真实结果。
-        return api.handleIntent(intent, handler)
+        val transferPending = currentRequests.containsKey(WechatKind.MERCHANT_TRANSFER)
+        var callbackSeen = false
+        var transferSeen = false
+        val handler = object : IWXAPIEventHandler {
+            override fun onReq(req: BaseReq) { onMain { callbackSeen = true } }
+            override fun onResp(resp: BaseResp) = onMain {
+                callbackSeen = true
+                if (resp is WXOpenBusinessView.Resp && resp.businessType == MERCHANT_TRANSFER) transferSeen = true
+                handleResponse(resp)
+            }
+        }
+        val startedAt = SystemClock.elapsedRealtime()
+        val result = runCatching {
+            registered // 冷启动仍尝试注册，SDK handleIntent 的返回值独立记录。
+            api.handleIntent(intent, handler)
+        }
+        if (transferSeen || (!callbackSeen && transferPending)) diagnose {
+            val exception = result.exceptionOrNull()
+            WechatTransferDiagnostic(
+                phase = "callback_handled",
+                failureStage = exception?.let { "sdk_exception" },
+                callbackHandled = result.getOrNull(),
+                exceptionType = exception?.javaClass?.simpleName,
+                elapsedMs = SystemClock.elapsedRealtime() - startedAt,
+            )
+        }
+        return result.getOrThrow()
     }
     override fun authorize(requestId: String) = submit(requestId) { request ->
         val state = ByteArray(32).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it.toInt() and 255) }
@@ -152,15 +187,40 @@ class AndroidWechatClient(context: Context, appId: String, listener: WechatListe
             }
         }
     }
-    override fun openMerchantTransfer(requestId: String, merchantId: String, appId: String, packageValue: String) = submit(requestId) { request ->
-        if (merchantId.isBlank() || appId.isBlank() || packageValue.isBlank()) { submitted(request, WechatStatus.INVALID_CONTENT); return@submit }
-        if (api.wxAppSupportAPI < 0x28002d33) { submitted(request, WechatStatus.UNSUPPORTED); return@submit }
-        if (!begin(request, WechatKind.MERCHANT_TRANSFER)) return@submit
-        send(request, WXOpenBusinessView.Req().apply {
-            businessType = "requestMerchantTransfer"
-            query = "mchId=${Uri.encode(merchantId)}&appId=${Uri.encode(appId)}&package=${Uri.encode(packageValue)}"
-        })
-    }
+    override fun openMerchantTransfer(requestId: String, merchantId: String, appId: String, packageValue: String) =
+        submit(requestId, merchantTransfer = true) { request ->
+            if (request.id in cancelledBeforeBegin || merchantId.isBlank() || appId.isBlank() || packageValue.isBlank()) {
+                rejectPreflight(request, WechatStatus.INVALID_CONTENT, "invalid_request")
+                return@submit
+            }
+            // 未安装时 getWXAppSupportAPI 也会返回 0，先检查安装才能区分两种失败。
+            var supportApi: Int? = null
+            val stage = try {
+                when {
+                    !api.isWXAppInstalled -> "not_installed"
+                    api.wxAppSupportAPI.also { supportApi = it } < 0x28002d33 -> "unsupported"
+                    !registered -> "registration_failed"
+                    else -> null
+                }
+            } catch (error: Exception) {
+                rejectPreflight(request, WechatStatus.FAILED, "sdk_exception", supportApi, error)
+                return@submit
+            }
+            if (stage != null) {
+                val status = when (stage) {
+                    "not_installed" -> WechatStatus.NOT_INSTALLED
+                    "unsupported" -> WechatStatus.UNSUPPORTED
+                    else -> WechatStatus.FAILED
+                }
+                rejectPreflight(request, status, stage, supportApi)
+                return@submit
+            }
+            if (!recordPendingRequest(request, WechatKind.MERCHANT_TRANSFER)) return@submit
+            send(request, WXOpenBusinessView.Req().apply {
+                businessType = MERCHANT_TRANSFER
+                query = "mchId=${Uri.encode(merchantId)}&appId=${Uri.encode(appId)}&package=${Uri.encode(packageValue)}"
+            }, supportApi)
+        }
     override fun cancel(requestId: String) { cancel(requestId) {} }
     /** Main callback 返回真实取消结果；存储失败保留 pending，不能伪造终态。 */
     fun cancel(requestId: String, callback: (Result<Boolean>) -> Unit) = onMain {
@@ -184,15 +244,15 @@ class AndroidWechatClient(context: Context, appId: String, listener: WechatListe
         } else receipts.removeAll { it.second.requestId == requestId }
         callback(Result.success(cancelled || cancelQueued))
     }
-    private fun submit(id: String, action: (Request) -> Unit) {
-        val request = Request(id, desiredOwner)
+    private fun submit(id: String, merchantTransfer: Boolean = false, action: (Request) -> Unit) {
+        val request = Request(id, desiredOwner, merchantTransfer)
         if (id.isBlank() || id.length > 128) {
-            onMain { submitted(request, WechatStatus.INVALID_CONTENT) }
+            onMain { rejectPreflight(request, WechatStatus.INVALID_CONTENT, "invalid_request") }
             return
         }
         val inserted = synchronized(queued) { if (id in queued) false else { queued[id] = request; true } }
         onMain {
-            if (!inserted) { submitted(request, WechatStatus.INVALID_CONTENT); return@onMain }
+            if (!inserted) { rejectPreflight(request, WechatStatus.INVALID_CONTENT, "invalid_request"); return@onMain }
             synchronized(queued) { queued.remove(id) }
             if (!request.cancelled) action(request)
         }
@@ -200,9 +260,45 @@ class AndroidWechatClient(context: Context, appId: String, listener: WechatListe
     private fun onMain(action: () -> Unit) {
         if (Looper.myLooper() == Looper.getMainLooper()) action() else main.post { action() }
     }
+    private fun hasDiagnosticObserver() = transferDiagnostics != null || moduleListeners.values.any { it.diagnostics != null }
+
+    private inline fun diagnose(event: () -> WechatTransferDiagnostic) {
+        if (!hasDiagnosticObserver()) return
+        val observer = transferDiagnostics
+        val detail = event()
+        val owner = moduleListeners.entries.firstOrNull { (_, registration) ->
+            registration.diagnostics != null && (detail.requestId == null || detail.requestId in registration.ids)
+        }
+        val renderer = owner?.key
+        val registration = owner?.value
+        if (renderer == null && observer == null) return
+        // 观察者可以重入宿主；等当前 SDK 操作落定后再投递，避免改变在途状态。
+        main.post {
+            if (observer != null && transferDiagnostics === observer) runCatching { observer(detail) }
+            if (renderer != null && moduleListeners[renderer] === registration) runCatching { registration?.diagnostics?.invoke(detail) }
+        }
+    }
+    private fun rejectPreflight(
+        request: Request,
+        status: WechatStatus,
+        stage: String,
+        supportApi: Int? = null,
+        error: Exception? = null,
+    ) {
+        if (request.merchantTransfer) diagnose {
+            WechatTransferDiagnostic(
+                phase = "preflight",
+                requestId = request.id,
+                failureStage = stage,
+                supportApi = supportApi,
+                exceptionType = error?.javaClass?.simpleName,
+            )
+        }
+        submitted(request, status)
+    }
     private fun submitted(request: Request, status: WechatStatus) {
-        moduleListeners.toList().forEach { (listener, ids) ->
-            if (moduleListeners[listener] === ids && request.id in ids) listener.onSubmitted(request.id, status)
+        moduleListeners.toList().forEach { (listener, registration) ->
+            if (moduleListeners[listener] === registration && request.id in registration.ids) listener.onSubmitted(request.id, status)
         }
         val owner = activeOwner
         if (owner === desiredOwner && (request.owner == null || request.owner.listener === owner?.listener)) owner?.listener?.onSubmitted(request.id, status)
@@ -212,20 +308,32 @@ class AndroidWechatClient(context: Context, appId: String, listener: WechatListe
         val kind = when (resp) {
             is SendAuth.Resp -> WechatKind.AUTHORIZATION
             is SendMessageToWX.Resp -> WechatKind.SHARE
-            is WXOpenBusinessView.Resp -> if (resp.businessType == "requestMerchantTransfer") WechatKind.MERCHANT_TRANSFER else return
+            is WXOpenBusinessView.Resp -> if (resp.businessType == MERCHANT_TRANSFER) WechatKind.MERCHANT_TRANSFER else return
             else -> return
         }
-        val pending = try { session.consume(resp.transaction, kind, (resp as? SendAuth.Resp)?.state) } catch (_: Exception) { null } ?: return
+        val pending = try { session.consume(resp.transaction, kind, (resp as? SendAuth.Resp)?.state) } catch (_: Exception) { null }
+        if (pending == null && (kind != WechatKind.MERCHANT_TRANSFER || !hasDiagnosticObserver())) return
+        val page = (resp as? WXOpenBusinessView.Resp)?.extMsg?.let { runCatching { JSONObject(it).optString("result").takeIf(String::isNotBlank) }.getOrNull() }
+        if (kind == WechatKind.MERCHANT_TRANSFER) diagnose {
+            WechatTransferDiagnostic(
+                phase = "callback",
+                requestId = pending?.requestId,
+                errorCode = resp.errCode,
+                errorMessage = resp.errStr,
+                pageResult = page?.takeIf { it == "success" || it == "fail" || it == "cancel" },
+                transactionMatched = pending != null,
+            )
+        }
+        if (pending == null) return
         val request = currentRequests.remove(kind)
         val owner = request?.owner
         val code = (resp as? SendAuth.Resp)?.code?.takeIf { resp.errCode == 0 && it.isNotBlank() }
-        val page = (resp as? WXOpenBusinessView.Resp)?.extMsg?.let { runCatching { JSONObject(it).optString("result").takeIf(String::isNotBlank) }.getOrNull() }
         deliver(WechatReceipt(pending.requestId, kind, if (kind == WechatKind.AUTHORIZATION && resp.errCode == 0 && code == null) -1 else resp.errCode, code, page), owner)
     }
     private fun deliver(receipt: WechatReceipt, requestOwner: Owner?) {
         var deliveredToModule = false
-        moduleListeners.toList().forEach { (listener, ids) ->
-            if (moduleListeners[listener] === ids && receipt.requestId in ids) {
+        moduleListeners.toList().forEach { (listener, registration) ->
+            if (moduleListeners[listener] === registration && receipt.requestId in registration.ids) {
                 deliveredToModule = true
                 listener.onReceipt(receipt)
             }
@@ -244,12 +352,18 @@ class AndroidWechatClient(context: Context, appId: String, listener: WechatListe
             if (!registered) WechatStatus.FAILED else if (!api.isWXAppInstalled) WechatStatus.NOT_INSTALLED else null
         }.getOrElse { WechatStatus.FAILED }
         if (unavailable != null) { submitted(request, unavailable); return false }
-        val previous = try { session.current(kind) } catch (_: Exception) {
-            submitted(request, WechatStatus.FAILED)
+        return recordPendingRequest(request, kind, state, submissionOnly)
+    }
+    private fun recordPendingRequest(request: Request, kind: WechatKind, state: String? = null, submissionOnly: Boolean = false): Boolean {
+        val previous = try { session.current(kind) } catch (error: Exception) {
+            rejectPreflight(request, WechatStatus.FAILED, "pending_state", error = error)
             return false
         }
         val rejected = try { session.begin(request.id, request.transaction, kind, state, submissionOnly) } catch (_: Exception) { WechatStatus.FAILED }
-        if (rejected != null) { submitted(request, rejected); return false }
+        if (rejected != null) {
+            rejectPreflight(request, rejected, if (rejected == WechatStatus.INVALID_CONTENT) "invalid_request" else "pending_state")
+            return false
+        }
         val old = currentRequests.put(kind, request)
         if (previous != null) {
             old?.cancelled = true
@@ -272,12 +386,38 @@ class AndroidWechatClient(context: Context, appId: String, listener: WechatListe
             if (recipientId != null) openId = senderOpenId
         })
     }
-    private fun send(request: Request, sdkRequest: BaseReq) {
+    private fun send(request: Request, sdkRequest: BaseReq, supportApi: Int? = null) {
         if (request.cancelled || !session.isCurrent(request.id)) return
         sdkRequest.transaction = request.transaction
-        val accepted = runCatching { sdkRequest.checkArgs() && api.sendReq(sdkRequest) }.getOrDefault(false)
+        val startedAt = if (request.merchantTransfer) SystemClock.elapsedRealtime() else null
+        var checkArgsPassed: Boolean? = null
+        val result = runCatching {
+            val valid = sdkRequest.checkArgs()
+            checkArgsPassed = valid
+            if (valid) api.sendReq(sdkRequest) else null
+        }
+        val accepted = result.getOrNull()
+        if (request.merchantTransfer) diagnose {
+            val exception = result.exceptionOrNull()
+            val stage = when {
+                exception != null -> "sdk_exception"
+                accepted == null -> "request_check_failed"
+                !accepted -> "send_rejected"
+                else -> null
+            }
+            WechatTransferDiagnostic(
+                phase = "submission",
+                requestId = request.id,
+                failureStage = stage,
+                sdkAccepted = accepted,
+                supportApi = supportApi,
+                exceptionType = exception?.javaClass?.simpleName,
+                checkArgsPassed = checkArgsPassed,
+                elapsedMs = startedAt?.let { SystemClock.elapsedRealtime() - it },
+            )
+        }
         if (request.cancelled) return
-        if (accepted) {
+        if (accepted == true) {
             session.finishSubmission(request.id)
             if (!session.isCurrent(request.id)) currentRequests.entries.removeAll { it.value === request }
             submitted(request, WechatStatus.REQUESTED)

@@ -29,7 +29,8 @@ class AndroidWechatModule(private val client: AndroidWechatClient) : KuiklyRende
                 listener = callback
                 val restored = args.opt("restoredRequestId") as? String
                 if (restored != null && client.canResume(restored)) ids.add(restored)
-                client.addModuleListener(this, ids)
+                val diagnostics = if (callback != null && args.opt("transferDiagnostics") == true) ::onTransferDiagnostic else null
+                client.addModuleListener(this, ids, diagnostics)
                 return@onMain
             }
             if (method == "unlisten") { release(); return@onMain }
@@ -60,7 +61,12 @@ class AndroidWechatModule(private val client: AndroidWechatClient) : KuiklyRende
                     "authorize" -> client.authorize(id)
                     "image" -> client.shareImage(id, bytes(args, "data"), scene(args), optional(args, "recipientId"), optional(args, "senderOpenId"))
                     "webpage" -> client.shareWebPage(id, text(args, "url"), text(args, "title"), text(args, "description"), bytes(args, "thumbnail"), scene(args))
-                    else -> client.openMerchantTransfer(id, text(args, "merchantId"), text(args, "appId"), text(args, "packageValue"))
+                    else -> client.openMerchantTransfer(
+                        id,
+                        (args.opt("merchantId") as? String).orEmpty(),
+                        (args.opt("appId") as? String).orEmpty(),
+                        (args.opt("packageValue") as? String).orEmpty(),
+                    )
                 }
             } catch (_: IllegalArgumentException) { onSubmitted(id, WechatStatus.INVALID_CONTENT) }
               catch (_: Exception) {
@@ -91,6 +97,24 @@ class AndroidWechatModule(private val client: AndroidWechatClient) : KuiklyRende
             put("errorCode", receipt.errorCode); put("attribution", receipt.attribution.name)
             receipt.authorizationCode?.let { put("authorizationCode", it) }; receipt.pageResult?.let { put("pageResult", it) }
             receipt.candidateRequestId?.let { put("candidateRequestId", it) }
+        }.toString())
+    }
+    private fun onTransferDiagnostic(diagnostic: WechatTransferDiagnostic) {
+        if (destroyed || released) return
+        listener?.invoke(JSONObject().apply {
+            put("event", "transfer_diagnostic")
+            put("platform", "android")
+            put("stage", diagnostic.phase)
+            diagnostic.requestId?.let { put("requestId", it) }
+            diagnostic.failureStage?.let { put("reason", it) }
+            diagnostic.sdkAccepted?.let { put("sdkAccepted", it) }
+            diagnostic.supportApi?.let { put("supportApi", it) }
+            diagnostic.checkArgsPassed?.let { put("checkArgsPassed", it) }
+            diagnostic.errorCode?.let { put("errorCode", it) }
+            diagnostic.pageResult?.let { put("pageResult", it) }
+            diagnostic.transactionMatched?.let { put("transactionMatched", it) }
+            diagnostic.callbackHandled?.let { put("callbackHandled", it) }
+            diagnostic.elapsedMs?.let { put("elapsedMs", it) }
         }.toString())
     }
     override fun onDestroy() {

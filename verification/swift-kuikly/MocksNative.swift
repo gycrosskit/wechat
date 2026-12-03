@@ -29,14 +29,40 @@ public struct WechatReceipt {
         self.errorCode = errorCode; self.attribution = attribution; self.authorizationCode = authorizationCode
     }
 }
+public struct WechatTransferDiagnostic {
+    let phase: String
+    var requestID: String? = nil
+    var failureStage: String? = nil
+    var sdkAccepted: Bool? = nil
+    var errorCode: Int32? = nil
+    var errorMessage: String? = nil
+    var pageResult: String? = nil
+    var callbackHandled: Bool? = nil
+    var callbackSource: String? = nil
+    var installed: Bool? = nil
+    var supported: Bool? = nil
+    var elapsedMs: Int? = nil
+}
+public typealias WechatTransferDiagnosticSink = (WechatTransferDiagnostic) -> Void
 public final class WechatClient {
-    struct Observer { let owns: (String) -> Bool; let submitted: (String, String) -> Void; let receipt: (WechatReceipt) -> Void }
+    struct Observer {
+        let owns: (String) -> Bool
+        let submitted: (String, String) -> Void
+        let receipt: (WechatReceipt) -> Void
+        let transferDiagnosticSink: (() -> WechatTransferDiagnosticSink?)?
+    }
     var observers = [UUID: Observer](); var starts = [String](); var cancelled = [String](); var cancellationSucceeds = true; var cancellationHasPending = true
     var pending = Set<String>()
     var trusted = Set<String>(); var duringRegistration: (() -> Void)?
     var duringCancellation: (() -> Void)?
     public private(set) var canCorrelateShareReceipt = true
-    public func addModuleListener(owns: @escaping (String) -> Bool, onSubmitted: @escaping (String, String) -> Void, onReceipt: @escaping (WechatReceipt) -> Void) -> UUID { let id = UUID(); observers[id] = Observer(owns: owns, submitted: onSubmitted, receipt: onReceipt); duringRegistration?(); return id }
+    public func addModuleListener(owns: @escaping (String) -> Bool, onSubmitted: @escaping (String, String) -> Void,
+        onReceipt: @escaping (WechatReceipt) -> Void, transferDiagnosticSink: (() -> WechatTransferDiagnosticSink?)? = nil) -> UUID {
+        let id = UUID()
+        observers[id] = Observer(owns: owns, submitted: onSubmitted, receipt: onReceipt, transferDiagnosticSink: transferDiagnosticSink)
+        duringRegistration?()
+        return id
+    }
     public func removeModuleListener(_ id: UUID) { observers.removeValue(forKey: id) }
     public func hasPendingRequest(requestID: String) -> Bool { pending.contains(requestID) || trusted.contains(requestID) }
     public func hasModuleOwner(requestID: String) -> Bool { observers.values.contains { $0.owns(requestID) } }
@@ -48,5 +74,11 @@ public final class WechatClient {
     public func cancel(requestID: String) { _ = cancelWithResult(requestID: requestID) }
     public func cancelWithResult(requestID: String) -> Bool { precondition(Thread.isMainThread); duringCancellation?(); if cancellationSucceeds && cancellationHasPending { pending.remove(requestID); cancelled.append(requestID); emitSubmitted(requestID, "cancelled") }; return cancellationSucceeds && cancellationHasPending }
     func emitSubmitted(_ id: String, _ status: String) { for value in observers.values where value.owns(id) { value.submitted(id, status) } }
+    func emitDiagnostic(_ diagnostic: WechatTransferDiagnostic, finish: () -> Void = {}) {
+        let sink = observers.values.lazy.filter { diagnostic.requestID.map($0.owns) ?? true }
+            .compactMap { $0.transferDiagnosticSink?() }.first
+        finish()
+        sink?(diagnostic)
+    }
     func emit(_ receipt: WechatReceipt) { if let id = receipt.requestID ?? receipt.candidateRequestID { for value in observers.values where value.owns(id) { value.receipt(receipt) } } }
 }

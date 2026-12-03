@@ -4,7 +4,7 @@
 
 Kuikly 由宿主统一选择版本；组件构建基线、允许范围及消费验证边界见[功能与平台差异](docs/功能与平台差异.md#kuikly-版本与宿主选择)。
 
-> 统一版本候选 `1.1.3`：Maven、iOS Git Pod/SPM、私有 OHPM 待本地验证和新版 Jenkins release 发布。生产实现和厂商 SDK 不变，Renderer 固定为原有 `2.29.1`；旧 `1.1.2` Tag、制品和摘要不覆盖。新渠道构建、公开消费及设备行为分别验收。
+> `1.1.4` 为三端商家转账诊断版本。下方坐标在对应渠道发布并可安装后使用。Renderer 构建基线保持 `2.29.1`。
 
 当前维护实现包含按类型当前轮及通用接线下沉能力：登录、分享、转账互不等待；同类型新请求替换旧轮，并通知本地取消，不伪造 SDK 回执。图片与网页共用分享轮次；通用回执投影、平台归属能力、Base64 直通和 OHOS 监听恢复由组件统一提供。iOS 无 transaction 的候选限制保留。这些实现已包含于现有 Maven 1.1.0 / Native 1.1.1 / HAR 1.1.2；本轮只统一渠道版本，宿主依赖与设备行为仍需独立验收。合同见[按类型当前轮](docs/功能与平台差异.md#按类型当前轮合同)。
 
@@ -18,7 +18,7 @@ iOS receiver 按请求撤销已排入 Renderer、尚未交付的回执，避免�
 
 ## 当前功能与平台边界
 
-core 与原生client提供OAuth、图片/网页分享和商家转账确认页；不提供业务页面 UI，wechat-kuikly源码提供Android/iOS/OHOS发送端及原生receiver。iOS2.0.7支持指定联系人图片分享，OHOS1.0.23不支持。
+core 与原生 client 提供 OAuth、图片和网页分享及商家转账确认页。wechat-kuikly 提供 Android、iOS 和鸿蒙发送端及原生 receiver。iOS SDK `2.1.0` 支持指定联系人图片分享。
 
 2026-10-08 历史基线：Maven 0.1.7；Swift Package / Git Pod native-0.1.6（Pod内部0.1.6）；HAR 0.1.6。该基线修复与平台边界见[功能与平台差异](docs/功能与平台差异.md)，构建与渠道验收见[版本发布记录](https://github.com/gycrosskit/wechat/releases/tag/0.1.7)；下方旧版本记录保留其历史范围。
 
@@ -34,12 +34,12 @@ core 与原生client提供OAuth、图片/网页分享和商家转账确认页；
 
 可信回执、iOS 分享候选与取消边界见[功能合同](docs/功能与平台差异.md)，原生注册、持久恢复和回跳示例见[接入指南](docs/接入指南.md)。源码职责和关系统一由 [AOCI 索引](aoci.txt)维护。
 
-## 支持范围
+## 当前源码支持范围
 
 | 入口 | 平台要求 | 厂商依赖 |
 | --- | --- | --- |
-| `wechat-core` | Android API 24；iOS 15；OHOS KMP 桥 | Android 微信 SDK 6.8.34；iOS 使用原生桥 |
-| `GycWechatNative` | iOS 15，Swift / Git Pod | WechatOpenSDK-XCFramework 2.0.7 |
+| `wechat-core` | Android API 24；iOS 15；OHOS KMP 桥 | Android 微信 SDK 6.8.40；iOS 使用原生桥 |
+| `GycWechatNative` | iOS 15，Swift / Git Pod | WechatOpenSDK-XCFramework 2.1.0 |
 | `@gycrosskit/wechat-native` | HarmonyOS API 22 | @tencent/wechat_open_sdk 1.0.23 |
 | `wechat-kuikly` | 0.1.8含Android/iOS/OHOS Kuikly Module；已发布0.1.7仅OHOS | 构建基线 Kuikly 2.29.1；旧版锁 2.28.0 |
 
@@ -67,24 +67,24 @@ dependencyResolutionManagement {
     }
 }
 // commonMain.dependencies
-implementation("com.github.gycrosskit.wechat:wechat-core:1.1.2")
+implementation("com.github.gycrosskit.wechat:wechat-core:1.1.4")
 // Android/iOS/OHOS Kuikly 宿主额外添加：
-implementation("com.github.gycrosskit.wechat:wechat-kuikly:1.1.2")
+implementation("com.github.gycrosskit.wechat:wechat-kuikly:1.1.4")
 ```
 
 iOS 选择 Git Pod，或 Xcode 的 Swift Package：
 
 ```ruby
-pod 'GycWechatNative', :git => 'https://github.com/gycrosskit/wechat.git', :tag => 'native-1.1.2'
+pod 'GycWechatNative', :git => 'https://github.com/gycrosskit/wechat.git', :tag => 'native-1.1.4'
 ```
 
-Swift Package URL 为 `https://github.com/gycrosskit/wechat.git`，固定 revision/tag 为 `native-1.1.2`，产品 `GycWechatNative`。Package 不包含微信 binaryTarget，宿主仍需提供并链接官方 XCFramework；Git Pod 会安装精确版本厂商依赖，Git Pod 不通过 CocoaPods Specs 分发。Native SPM 与 Pod 二选一；使用 `/Kuikly` subspec 时由其包含 Native，不再额外打包同名 SPM 产品。
+Swift Package URL 为 `https://github.com/gycrosskit/wechat.git`，固定 revision/tag 为 `native-1.1.4`，产品 `GycWechatNative`。使用 Swift Package 时，宿主须提供并链接官方 XCFramework。Git Pod 自动安装精确版本的厂商依赖。`/Kuikly` subspec 已包含 Native。
 
 HarmonyOS 从私有 OHPM 安装对应精确版本，Registry 安装与宿主编译按对应 Jenkins 回执核验。
 
 ```sh
 # 仅 Registry 精确版本可查询、可安装后使用；审核受理不等于上架。
-ohpm install @gycrosskit/wechat-native@1.1.2
+ohpm install @gycrosskit/wechat-native@1.1.4
 ```
 
 受控发布由原发布器按版本确定 dist-tag：正式版使用默认 `latest`，预发布使用 `candidate-<完整版本>`；不手工固定 `next`，未知结果沿原 journal 查回。Registry 安装和 ArkTS 编译分别验收，操作入口见[开发与验证](docs/开发与验证.md#鸿蒙发布与消费)。

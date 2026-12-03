@@ -321,3 +321,58 @@ do {
     module.invalidate()
 }
 print("Production Swift receiver: queued receipt tokens isolate cancelled/reused IDs; duplicate queued ID returns busy")
+
+
+// Optional diagnostics use a listener generation independent of the request lifetime.
+do {
+    let client = WechatClient()
+    WechatModule.clientProvider = { client }
+    let owner = WechatModule(), other = WechatModule(), optedOut = WechatModule()
+    var ownerDiagnostics = [[String: Any]](), otherDiagnostics = [[String: Any]](), statuses = [String]()
+    _ = owner.hrv_call(withMethod: "listen", params: "{\"transferDiagnostics\":true}") { ownerDiagnostics.append($0 as! [String: Any]) }
+    _ = other.hrv_call(withMethod: "listen", params: "{\"transferDiagnostics\":true}") { otherDiagnostics.append($0 as! [String: Any]) }
+    _ = optedOut.hrv_call(withMethod: "listen", params: "{\"transferDiagnostics\":1}") { _ in preconditionFailure("numeric value cannot opt in") }
+    _ = optedOut.hrv_call(withMethod: "transfer", params: "{\"requestId\":\"opted-out-transfer\",\"merchantId\":\"merchant\",\"appId\":\"app\",\"packageValue\":\"package\"}", callback: nil)
+    client.emitDiagnostic(.init(phase: "submission", requestID: "opted-out-transfer", sdkAccepted: false)) {
+        client.pending.remove("opted-out-transfer")
+        client.emitSubmitted("opted-out-transfer", "failed")
+    }
+    precondition(ownerDiagnostics.isEmpty && otherDiagnostics.isEmpty)
+    _ = owner.hrv_call(withMethod: "transfer", params: "{\"requestId\":\"transfer-diag\",\"merchantId\":\"merchant\",\"appId\":\"app\",\"packageValue\":\"package\"}") {
+        statuses.append(($0 as! [String: Any])["status"] as! String)
+    }
+    KuiklyRenderThreadManager.paused = true
+    client.emitDiagnostic(.init(phase: "submission", requestID: "transfer-diag", sdkAccepted: true, installed: true, supported: true, elapsedMs: 25)) {
+        client.pending.remove("transfer-diag")
+        client.emitSubmitted("transfer-diag", "requested")
+    }
+    precondition(!client.hasModuleOwner(requestID: "transfer-diag") && ownerDiagnostics.isEmpty)
+    KuiklyRenderThreadManager.paused = false; KuiklyRenderThreadManager.drain()
+    precondition(statuses == ["requested"] && ownerDiagnostics.count == 1 && otherDiagnostics.isEmpty)
+    let submission = ownerDiagnostics[0]
+    precondition(submission["event"] as? String == "transfer_diagnostic" && submission["platform"] as? String == "ios"
+        && submission["stage"] as? String == "submission" && submission["sdkAccepted"] as? Bool == true
+        && submission["installed"] as? Bool == true && submission["supported"] as? Bool == true && submission["elapsedMs"] as? Int == 25)
+    client.emitDiagnostic(.init(phase: "callback", errorCode: -2, errorMessage: "private SDK payload", pageResult: "cancel", callbackSource: "open_url"))
+    precondition(ownerDiagnostics.count + otherDiagnostics.count == 2)
+    let callback = otherDiagnostics.last ?? ownerDiagnostics.last!
+    precondition(callback["stage"] as? String == "callback" && callback["attribution"] as? String == "UNATTRIBUTED"
+        && callback["requestId"] == nil && callback["errorMessage"] == nil && callback["errorCode"] as? Int32 == -2)
+    other.invalidate()
+    let beforeRelisten = ownerDiagnostics.count
+    var replacementEvents = 0
+    client.emitDiagnostic(.init(phase: "callback_handled", callbackHandled: false)) {
+        _ = owner.hrv_call(withMethod: "listen", params: "{\"transferDiagnostics\":true}") { _ in replacementEvents += 1 }
+    }
+    precondition(ownerDiagnostics.count == beforeRelisten && replacementEvents == 0,
+        "captured diagnostic cannot reach either generation after listener replacement")
+    KuiklyRenderThreadManager.paused = true
+    client.emitDiagnostic(.init(phase: "callback_handled", callbackHandled: false, callbackSource: "universal_link"))
+    _ = owner.hrv_call(withMethod: "listen", params: "{}") { _ in preconditionFailure("old diagnostic cannot reach replacement listener") }
+    KuiklyRenderThreadManager.paused = false; KuiklyRenderThreadManager.drain()
+    precondition(ownerDiagnostics.count == beforeRelisten && replacementEvents == 0)
+    client.emitDiagnostic(.init(phase: "callback_handled", callbackHandled: false))
+    owner.invalidate(); optedOut.invalidate()
+    precondition(client.observers.isEmpty)
+}
+print("Production Swift receiver: transfer diagnostics opt-in, original owner, single unattributed receiver, and listener generation passed")
