@@ -4,6 +4,7 @@ package com.tencent.kuikly.core.nvi.serialization.json
 class JSONObject {
     private val values = mutableMapOf<String, Any>()
     fun put(key: String, value: Any) { values[key] = value }
+    fun opt(key: String): Any? = values[key]
     fun optString(key: String) = values[key] as? String ?: ""
     fun optInt(key: String) = values[key] as? Int ?: 0
     override fun toString() = values.toString()

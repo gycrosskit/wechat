@@ -3,12 +3,28 @@ import { cryptoFramework } from '@kit.CryptoArchitectureKit';
 import { util, url } from '@kit.ArkTS';
 import { fileIo as fs, fileUri } from '@kit.CoreFileKit';
 import { image } from '@kit.ImageKit';
+import { systemDateTime } from '@kit.BasicServicesKit';
 import * as wx from '@tencent/wechat_open_sdk';
 
 /** 提交状态，requested 仅表示 SDK 受理；最终回执单独交付。 */
 export type WechatStatus = 'requested' | 'busy' | 'not_installed' | 'unsupported' | 'invalid_content' | 'failed' | 'cancelled';
 /** 已验证 transaction/state 的回执；OAuth code 禁止日志/持久化，pageResult 不证明到账。 */
 export interface WechatReceipt { requestId: string; kind: string; errorCode: number; authorizationCode?: string; pageResult?: string; }
+/** 仅供宿主诊断，不代表业务回执或到账；errorMessage 来自 SDK，勿直接写日志。 */
+export interface WechatTransferDiagnostic {
+  readonly phase: 'preflight' | 'submission' | 'callback' | 'callback_handled';
+  readonly requestId?: string;
+  readonly failureStage?: string;
+  readonly sdkAccepted?: boolean;
+  readonly checkArgsPassed?: boolean;
+  readonly installed?: boolean;
+  readonly errorCode?: number;
+  readonly errorMessage?: string;
+  readonly pageResult?: 'success' | 'fail' | 'cancel';
+  readonly transactionMatched?: boolean;
+  readonly callbackHandled?: boolean;
+  readonly elapsedMs?: number;
+}
 /** 可信本地等待：requestId/transaction 最多 128 字符，授权 state 非空最多 256，其余 state 为空串。 */
 export interface WechatPendingRequest { requestId: string; transaction: string; kind: string; state: string; }
 /** 同一 App 的可信本地记录；同步原子保存，失败抛异常。禁止从 Want/页面参数构造。 */
@@ -21,7 +37,13 @@ export interface WechatRequestStore {
 interface Pending { id: string; transaction: string; kind: string; state: string; path: string; cancelled: boolean; context: common.UIAbilityContext; cancelWaiting: (() => void) | null; }
 interface PageResult { result?: string; }
 type Listener = (receipt: WechatReceipt) => void;
-interface ListenerRegistration { ids: Set<string> | null; onSubmitted: ((id: string, status: WechatStatus) => void) | null; }
+type TransferDiagnosticListener = (event: WechatTransferDiagnostic) => void;
+interface ListenerRegistration {
+  ids: Set<string> | null;
+  onSubmitted: ((id: string, status: WechatStatus) => void) | null;
+  onTransferDiagnostic: TransferDiagnosticListener | null;
+}
+interface DiagnosticRecipient { listener: Listener; registration: ListenerRegistration; }
 class QuietLog implements wx.LogInterface { print(_level: wx.LogLevel, _tag: string, _message: string): void {} }
 
 /** 宿主配置一次后，认证、分享和 EntryAbility 回跳共用同一 SDK 入口。 */
@@ -37,6 +59,8 @@ export class WechatClient implements wx.WXApiEventHandler {
   private imageFiles: Map<string, string> = new Map();
   private usedIds: Set<string> = new Set();
   private listeners: Map<Listener, ListenerRegistration> = new Map();
+  /** 原生宿主可订阅进程内转账诊断，生命周期结束时设为 null。 */
+  transferDiagnostics: ((event: WechatTransferDiagnostic) => void) | null = null;
   private appId: string;
   private context: common.UIAbilityContext;
   private constructor(appId: string, context: common.UIAbilityContext, store: WechatRequestStore | null) {
@@ -53,15 +77,18 @@ export class WechatClient implements wx.WXApiEventHandler {
     this.api.setPayReportEnabled(false);
   }
   /** UI 线程配置进程实例；同一 appId 复用并更新调用方 context，换 AppKey 拒绝，先前 Want 仍交官方 SDK 验证。 */
-  static configure(appId: string, context: common.UIAbilityContext, store: WechatRequestStore | null = null): WechatClient {
+  static configure(appId: string, context: common.UIAbilityContext, store: WechatRequestStore | null = null,
+    diagnostics?: ((event: WechatTransferDiagnostic) => void) | null): WechatClient {
     if (!appId.trim()) { throw new Error('WeChat appId missing'); }
     if (WechatClient.instance && WechatClient.instance.appId !== appId) { throw new Error('WeChat already configured'); }
     if (!WechatClient.instance) {
       WechatClient.instance = new WechatClient(appId, context, store);
+      WechatClient.instance.transferDiagnostics = diagnostics ?? null;
       const wants = WechatClient.wants; WechatClient.wants = [];
       wants.forEach((want: Want) => WechatClient.instance?.handleWant(want));
     } else {
       WechatClient.instance.context = context;
+      if (diagnostics !== undefined) { WechatClient.instance.transferDiagnostics = diagnostics; }
     }
     return WechatClient.instance;
   }
@@ -82,8 +109,9 @@ export class WechatClient implements wx.WXApiEventHandler {
     return !owned && (Array.from(this.currentRequests.values()).some((request: Pending) => request.id === id && request.kind !== 'image') || this.receipts.some((receipt: WechatReceipt) => receipt.requestId === id));
   }
   /** UI 线程附着监听；ids 为 null 接收全部，onSubmitted 交付本地替换取消，不伪造 SDK 回执。 */
-  addListener(listener: Listener, ids: Set<string> | null = null, onSubmitted: ((id: string, status: WechatStatus) => void) | null = null): void {
-    const registration: ListenerRegistration = { ids, onSubmitted };
+  addListener(listener: Listener, ids: Set<string> | null = null, onSubmitted: ((id: string, status: WechatStatus) => void) | null = null,
+    onTransferDiagnostic: TransferDiagnosticListener | null = null): void {
+    const registration: ListenerRegistration = { ids, onSubmitted, onTransferDiagnostic };
     this.listeners.set(listener, registration);
     // 逐条移出缓冲，撤销/同函数重注册后不再调用旧 owner，也不丢其余项。
     while (this.listeners.get(listener) === registration) {
@@ -96,7 +124,44 @@ export class WechatClient implements wx.WXApiEventHandler {
   /** 移除指定监听，不取消在途请求。 */
   removeListener(listener: Listener): void { this.listeners.delete(listener); }
   /** 原始 Want 交官方 SDK 校验，异常返回 false；不直接从 Want 构造关联凭据。 */
-  handleWant(want: Want): boolean { try { return this.api.handleWant(want, this); } catch (_) { return false; } }
+  handleWant(want: Want): boolean {
+    const trackingTransfer = this.currentRequests.has('merchant_transfer');
+    const recipient = trackingTransfer ? this.transferDiagnosticRecipient() : null;
+    try {
+      const handled = this.api.handleWant(want, this);
+      if (trackingTransfer) {
+        this.diagnoseTransfer({ phase: 'callback_handled', callbackHandled: handled,
+          failureStage: handled ? undefined : 'callback_rejected' }, recipient);
+      }
+      return handled;
+    } catch (_) {
+      if (trackingTransfer) { this.diagnoseTransfer({ phase: 'callback_handled', callbackHandled: false, failureStage: 'sdk_exception' }, recipient); }
+      return false;
+    }
+  }
+  private transferDiagnosticRecipient(requestId?: string): DiagnosticRecipient | null {
+    let recipient: DiagnosticRecipient | null = null;
+    let ambiguous = false;
+    this.listeners.forEach((registration: ListenerRegistration, listener: Listener) => {
+      if (!registration.onTransferDiagnostic || (requestId !== undefined && !registration.ids?.has(requestId))) { return; }
+      if (recipient) { ambiguous = true; }
+      else { recipient = { listener, registration }; }
+    });
+    return ambiguous ? null : recipient;
+  }
+  private diagnoseTransfer(event: WechatTransferDiagnostic, recipient: DiagnosticRecipient | null): void {
+    const observer = this.transferDiagnostics;
+    if (!observer && !recipient) { return; }
+    // 回执状态先完成，再交诊断，避免观察者重入影响本轮归属。
+    Promise.resolve().then(() => {
+      if (recipient && this.listeners.get(recipient.listener) === recipient.registration) {
+        try { recipient.registration.onTransferDiagnostic?.(event); } catch (_) {}
+      }
+      if (observer && this.transferDiagnostics === observer) {
+        try { observer(event); } catch (_) {}
+      }
+    });
+  }
   onReq(_req: wx.BaseReq): void {}
   onResp(resp: wx.BaseResp): void {
     const transaction = resp.transaction;
@@ -108,7 +173,26 @@ export class WechatClient implements wx.WXApiEventHandler {
       }
     }
     const current = Array.from(this.currentRequests.values()).find((request: Pending) => request.transaction === transaction);
-    if (!current || current.cancelled || resp.transaction !== current.transaction) { return; }
+    const matched = !!current && !current.cancelled && current.transaction === transaction;
+    const transfer = resp instanceof wx.OpenBusinessViewResp && resp.businessType === 'requestMerchantTransfer' ? resp : null;
+    let page: string | undefined = undefined;
+    if (transfer) {
+      const transactionMatched = matched && current?.kind === 'merchant_transfer';
+      const requestId = transactionMatched ? current?.id : undefined;
+      const recipient = this.transferDiagnosticRecipient(requestId);
+      if (transactionMatched || this.transferDiagnostics || recipient) {
+        try { const parsed = JSON.parse(transfer.extMsg ?? '{}') as PageResult; if (typeof parsed?.result === 'string') { page = parsed.result; } } catch (_) {}
+        this.diagnoseTransfer({
+          phase: 'callback',
+          requestId,
+          errorCode: transfer.errCode,
+          errorMessage: transfer.errStr,
+          pageResult: page === 'success' || page === 'fail' || page === 'cancel' ? page : undefined,
+          transactionMatched
+        }, recipient);
+      }
+    }
+    if (!current || !matched) { return; }
     let result: WechatReceipt;
     if (current.kind === 'authorization' && resp instanceof wx.SendAuthResp) {
       // 成功、取消、失败都匹配 state；缺失 state 只能由宿主取消等待。
@@ -117,10 +201,8 @@ export class WechatClient implements wx.WXApiEventHandler {
       result = { requestId: current.id, kind: current.kind, errorCode: resp.errCode === 0 && !code ? -1 : resp.errCode, authorizationCode: code };
     } else if (current.kind === 'share' && resp instanceof wx.SendMessageToWXResp) {
       result = { requestId: current.id, kind: current.kind, errorCode: resp.errCode };
-    } else if (current.kind === 'merchant_transfer' && resp instanceof wx.OpenBusinessViewResp && resp.businessType === 'requestMerchantTransfer') {
-      let page: string | undefined = undefined;
-      try { const parsed = JSON.parse(resp.extMsg ?? '{}') as PageResult; if (typeof parsed?.result === 'string') { page = parsed.result; } } catch (_) {}
-      result = { requestId: current.id, kind: current.kind, errorCode: resp.errCode, pageResult: page };
+    } else if (current.kind === 'merchant_transfer' && transfer) {
+      result = { requestId: current.id, kind: current.kind, errorCode: transfer.errCode, pageResult: page };
     } else { return; }
     this.clearJournal(current);
     this.currentRequests.delete(this.lane(current.kind));
@@ -211,12 +293,15 @@ export class WechatClient implements wx.WXApiEventHandler {
   }
   /** 打开商家确认页，packageValue 来自可信后端并原样编码；回执不证明到账。 */
   async openMerchantTransfer(id: string, merchantId: string, appId: string, packageValue: string): Promise<WechatStatus> {
-    if (typeof merchantId !== 'string' || !merchantId.trim() || typeof appId !== 'string' || !appId.trim() || typeof packageValue !== 'string' || !packageValue.trim()) { return 'invalid_content'; }
+    const recipient = typeof id === 'string' ? this.transferDiagnosticRecipient(id) : null;
+    if (typeof merchantId !== 'string' || !merchantId.trim() || typeof appId !== 'string' || !appId.trim() || typeof packageValue !== 'string' || !packageValue.trim()) {
+      return this.rejectPreflight(id, 'merchant_transfer', 'invalid_request', 'invalid_content', recipient);
+    }
     const req = new wx.OpenBusinessViewReq(); req.businessType = 'requestMerchantTransfer';
     try { req.query = `mchId=${this.encode(merchantId)}&appId=${this.encode(appId)}&package=${this.encode(packageValue)}`; }
-    catch (_) { return 'invalid_content'; }
-    const pending = this.begin(id, 'merchant_transfer'); if (typeof pending === 'string') { return pending; }
-    return this.wait(pending, async () => this.send(req, pending));
+    catch (_) { return this.rejectPreflight(id, 'merchant_transfer', 'invalid_request', 'invalid_content', recipient); }
+    const pending = this.begin(id, 'merchant_transfer', recipient); if (typeof pending === 'string') { return pending; }
+    return this.wait(pending, async () => this.send(req, pending, recipient));
   }
   /** 清除业务等待；未发送图片可删除，SDK 已持有的 URI 等匹配回执，不能关闭外部微信页面。 */
   cancel(id: string): boolean {
@@ -229,12 +314,24 @@ export class WechatClient implements wx.WXApiEventHandler {
     return true;
   }
   private lane(kind: string): string { return kind === 'image' ? 'share' : kind; }
-  private begin(id: string, kind: string): Pending | WechatStatus {
-    if (typeof id !== 'string' || !id.trim() || id.length > 128 || this.usedIds.has(id)) { return 'invalid_content'; }
+  private rejectPreflight(id: string, kind: string, failureStage: string, status: WechatStatus, recipient: DiagnosticRecipient | null): WechatStatus {
+    if (kind === 'merchant_transfer') {
+      const requestId = typeof id === 'string' && id.trim() && id.length <= 128 ? id : undefined;
+      this.diagnoseTransfer({ phase: 'preflight', requestId, failureStage,
+        installed: failureStage === 'not_installed' ? false : undefined }, recipient);
+    }
+    return status;
+  }
+  private begin(id: string, kind: string, recipient: DiagnosticRecipient | null = null): Pending | WechatStatus {
+    if (typeof id !== 'string' || !id.trim() || id.length > 128 || this.usedIds.has(id)) {
+      return this.rejectPreflight(id, kind, 'invalid_request', 'invalid_content', recipient);
+    }
     this.usedIds.add(id);
-    try { if (!this.api.isWXAppInstalled()) { return 'not_installed'; } } catch (_) { return 'failed'; }
+    try {
+      if (!this.api.isWXAppInstalled()) { return this.rejectPreflight(id, kind, 'not_installed', 'not_installed', recipient); }
+    } catch (_) { return this.rejectPreflight(id, kind, 'sdk_exception', 'failed', recipient); }
     const transaction = util.generateRandomUUID();
-    if (this.usedTransactions.has(transaction)) { return 'failed'; }
+    if (this.usedTransactions.has(transaction)) { return this.rejectPreflight(id, kind, 'transaction_collision', 'failed', recipient); }
     this.usedTransactions.add(transaction);
     const pending: Pending = { id, transaction, kind, state: '', path: '', cancelled: false, context: this.context, cancelWaiting: null };
     if (kind === 'authorization') {
@@ -274,20 +371,40 @@ export class WechatClient implements wx.WXApiEventHandler {
     const req = new wx.SendMessageToWXReq(); req.message = message; req.scene = scene === 'timeline' ? wx.SendMessageToWXReq.WXSceneTimeline : wx.SendMessageToWXReq.WXSceneSession;
     return this.send(req, pending);
   }
-  private async send(req: wx.BaseReq, pending: Pending): Promise<WechatStatus> {
+  private diagnoseTransferSubmission(pending: Pending, recipient: DiagnosticRecipient | null,
+    checkArgsPassed?: boolean, sdkAccepted?: boolean, failureStage?: string, startMs?: number): void {
+    if (pending.kind === 'merchant_transfer') {
+      const endMs = startMs === undefined ? undefined : this.uptimeMs();
+      const elapsedMs = endMs !== undefined && startMs !== undefined ? endMs - startMs : undefined;
+      this.diagnoseTransfer({ phase: 'submission', requestId: pending.id, installed: true,
+        checkArgsPassed, sdkAccepted, failureStage, elapsedMs }, recipient);
+    }
+  }
+  private uptimeMs(): number | undefined {
+    try { return systemDateTime.getUptime(systemDateTime.TimeType.STARTUP); } catch (_) { return undefined; }
+  }
+  private async send(req: wx.BaseReq, pending: Pending, recipient: DiagnosticRecipient | null = null): Promise<WechatStatus> {
     if (pending.cancelled) { await this.removeFile(pending.path); return 'cancelled'; }
     req.transaction = pending.transaction;
+    let checkArgsPassed: boolean | undefined;
+    let startMs: number | undefined;
     try {
-      if (!req.checkArgs()) { return this.fail(pending, 'invalid_content'); }
+      checkArgsPassed = req.checkArgs();
+      if (!checkArgsPassed) {
+        this.diagnoseTransferSubmission(pending, recipient, false, undefined, 'request_check_failed');
+        return this.fail(pending, 'invalid_content');
+      }
       // 图片 URI 生命周期独立于业务当前轮；OAuth 已在安装新轮前原子保存。
       if (pending.kind === 'image') { this.imageFiles.set(pending.transaction, pending.path); }
+      if (pending.kind === 'merchant_transfer' && (this.transferDiagnostics || recipient)) { startMs = this.uptimeMs(); }
       const accepted = await this.api.sendReq(pending.context, req);
+      this.diagnoseTransferSubmission(pending, recipient, true, accepted, accepted ? undefined : 'send_rejected', startMs);
       if (accepted) {
         // shortcut: SDK 1.0.23 仅授予 Want URI 读取权，缺回执时由系统回收 cache。
         if (pending.kind === 'image' && this.currentRequests.get('share') === pending) { this.currentRequests.delete('share'); }
         return pending.cancelled ? 'cancelled' : 'requested';
       }
-    } catch (_) {}
+    } catch (_) { this.diagnoseTransferSubmission(pending, recipient, checkArgsPassed, undefined, 'sdk_exception', startMs); }
     return this.fail(pending, pending.cancelled ? 'cancelled' : 'failed');
   }
   private fail(pending: Pending, status: WechatStatus): WechatStatus {

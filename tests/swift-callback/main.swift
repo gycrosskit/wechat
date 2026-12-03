@@ -10,7 +10,7 @@ class WXWebpageObject { var webpageUrl = "" }
 class WXMediaMessage { var mediaObject: Any?; var thumbData: Data?; var title = ""; var description = "" }
 enum Scene: Int32 { case session = 0, timeline = 1, specified = 3 }
 let WXSceneSession = Scene.session, WXSceneTimeline = Scene.timeline, WXSceneSpecifiedSession = Scene.specified
-public class BaseResp { var errCode: Int32 = 0 }
+public class BaseResp { var errCode: Int32 = 0; var errStr: String? }
 class SendAuthResp: BaseResp { var state: String? = "state"; var code: String? = "code" }
 class SendMessageToWXResp: BaseResp {}
 class WXOpenBusinessViewResp: BaseResp { var businessType = "requestMerchantTransfer"; var extMsg: String? = "{\"result\":\"success\"}" }
@@ -131,11 +131,21 @@ for universal in [false, true] {
     mixedStore.failClear = true; oauthDelegate.onResp(SendAuthResp())
     check(!handle(mixedClient, otherURL) && mixedReceipts.count == 1, "\(name): failed OAuth must not clear unrelated transfer digest")
 
-    WXApi.reset(); var transferReceipts = [WechatReceipt]()
+    WXApi.reset(); var transferReceipts = [WechatReceipt](), transferDiagnostics = [WechatTransferDiagnostic]()
     let transferClient = WechatClient(appID: "wxapp", universalLink: "https://example.com/wx", onSubmitted: { _, _ in }, onReceipt: { transferReceipts.append($0) })
-    WXApi.dispatch = { $0.onResp(WXOpenBusinessViewResp()) }
+    transferClient.transferDiagnostics = { transferDiagnostics.append($0) }
+    let failedTransfer = WXOpenBusinessViewResp()
+    failedTransfer.errCode = -1; failedTransfer.errStr = "vendor explanation"; failedTransfer.extMsg = "{\"result\":\"fail\"}"
+    WXApi.dispatch = { $0.onResp(failedTransfer) }
     check(handle(transferClient) && !handle(transferClient), "\(name): transfer duplicate URL suppressed")
     check(transferReceipts.count == 1 && transferReceipts[0].requestID == nil && transferReceipts[0].attribution == .unattributed, "\(name): transfer cannot become authorization or arrival proof")
+    check(transferDiagnostics.map(\.phase) == ["callback", "callback_handled", "callback_handled"], "\(name): callback and generic transport outcome stay distinct")
+    let callback = transferDiagnostics[0]
+    check(callback.errorCode == -1 && callback.errorMessage == "vendor explanation" && callback.pageResult == "fail", "\(name): native diagnostic carries vendor failure")
+    check(transferDiagnostics.allSatisfy { $0.requestID == nil && $0.transactionMatched == nil }, "\(name): diagnostics carry no inferred identity")
+    check(transferDiagnostics[1].callbackSource == (universal ? "universal_link" : "open_url") && transferDiagnostics[1].callbackHandled == true && transferDiagnostics[2].failureStage == "callback_duplicate", "\(name): transport result and local duplicate are distinguishable")
+    WXApi.dispatch = nil; WXApi.accepted = false
+    check(!handle(transferClient, otherURL) && transferDiagnostics.last?.callbackHandled == false && transferDiagnostics.last?.failureStage == "callback_rejected", "\(name): explicit SDK transport rejection is distinct from a duplicate")
 
     WXApi.reset(); var shares = [WechatReceipt]()
     let shareClient = WechatClient(appID: "wxapp", universalLink: "https://example.com/wx", onSubmitted: { _, _ in }, onReceipt: { shares.append($0) })
@@ -313,3 +323,70 @@ webpage(validationClient, "valid-share-successor")
 check(WXApi.sent.count == 4 && validationStatuses.last?.0 == "valid-share" && validationStatuses.last?.1 == "cancelled", "valid successor still replaces old share normally")
 check(validationClient.hasPendingRequest(requestID: "valid-share-successor") && validationClient.hasPendingRequest(requestID: "valid-transfer") && validationClient.hasPendingRequest(requestID: "valid-auth"), "valid share replacement preserves other kinds")
 print("PASS: invalid image/recipient/URL/merchant parameters and unavailable SDK preserve valid current rounds")
+
+WXApi.reset(); WXApi.autoAck = false
+var diagnostics = [WechatTransferDiagnostic](), diagnosticStatuses = [(String, String)]()
+let diagnosticClient = WechatClient(appID: "wxapp", universalLink: "https://example.com/wx", onSubmitted: { diagnosticStatuses.append(($0, $1)) })
+diagnosticClient.transferDiagnostics = { diagnostics.append($0) }
+var diagnosticOwnerIDs = Set(["invalid", "not-installed", "unsupported", "sdk-false", "sdk-true"])
+var ownerEvents = [WechatTransferDiagnostic](), otherEvents = [WechatTransferDiagnostic]()
+let ownerToken = diagnosticClient.addModuleListener(owns: { diagnosticOwnerIDs.contains($0) },
+    onSubmitted: { id, _ in diagnosticOwnerIDs.remove(id) }, onReceipt: { _ in },
+    transferDiagnosticSink: { { ownerEvents.append($0) } })
+let otherToken = diagnosticClient.addModuleListener(owns: { _ in false }, onSubmitted: { _, _ in }, onReceipt: { _ in },
+    transferDiagnosticSink: { { otherEvents.append($0) } })
+func transfer(_ id: String, merchantID: String = "merchant") {
+    diagnosticClient.openMerchantTransfer(requestID: id, merchantID: merchantID, appID: "app", packageValue: "package")
+}
+transfer("invalid", merchantID: " ")
+WXApi.installed = false
+transfer("not-installed")
+WXApi.installed = true
+WXApi.supported = false
+transfer("unsupported")
+WXApi.supported = true
+check(WXApi.sent.isEmpty && diagnostics.map(\.failureStage) == ["invalid_request", "not_installed", "unsupported"], "preflight reasons preserve the absence of an SDK send result")
+check(diagnostics.allSatisfy { $0.phase == "preflight" && $0.sdkAccepted == nil }, "preflight failures carry no SDK result")
+check(diagnostics[0].installed == nil && diagnostics[1].installed == false && diagnostics[1].supported == nil
+    && diagnostics[2].installed == true && diagnostics[2].supported == false, "preflight flags distinguish unchecked and false")
+transfer("sdk-false")
+WXApi.sendCompletions[0](false); drainSendAck()
+transfer("sdk-true")
+WXApi.sendCompletions[1](true); drainSendAck()
+check(diagnostics.suffix(2).map(\.sdkAccepted) == [false, true], "raw SDK acceptance reported per request")
+check(diagnostics[3].failureStage == "send_rejected" && diagnostics[3].requestID == "sdk-false" && diagnosticStatuses.last?.1 == "requested", "SDK refusal stays diagnostics-only and accepted submission stays requested")
+check(diagnostics.suffix(2).allSatisfy { ($0.elapsedMs ?? -1) >= 0 && $0.installed == true && $0.supported == true }, "submission contains measured timing and completed checks")
+check(diagnosticOwnerIDs.isEmpty && ownerEvents.map(\.requestID) == diagnostics.map(\.requestID) && otherEvents.isEmpty,
+    "original Renderer receives diagnostic after removing request during business submission")
+let unrecognized = WXOpenBusinessViewResp(); unrecognized.extMsg = "{\"result\":\"unrecognized\"}"
+diagnosticClient.onResp(unrecognized)
+check(diagnostics.last?.phase == "callback" && diagnostics.last?.pageResult == nil, "unexpected vendor page result is omitted from diagnostics")
+check(ownerEvents.count + otherEvents.count == diagnostics.count, "unattributed callback reaches only one opted-in Renderer")
+diagnosticClient.removeModuleListener(ownerToken); diagnosticClient.removeModuleListener(otherToken)
+diagnosticClient.onResp(unrecognized)
+check(ownerEvents.count + otherEvents.count == diagnostics.count - 1 && diagnostics.last?.phase == "callback", "removed Renderer never receives diagnostics and native observer still works")
+var retiringDiagnosticToken: UUID?
+retiringDiagnosticToken = diagnosticClient.addModuleListener(owns: { $0 == "retiring-diagnostic" },
+    onSubmitted: { _, _ in diagnosticClient.removeModuleListener(retiringDiagnosticToken!) }, onReceipt: { _ in },
+    transferDiagnosticSink: { { _ in check(false, "removed listener must not receive its captured diagnostic") } })
+transfer("retiring-diagnostic")
+WXApi.sendCompletions.last!(true); drainSendAck()
+check(diagnostics.last?.requestID == "retiring-diagnostic", "native observer still receives diagnostic when Renderer is removed during submission")
+var ownsLateTransfer = true
+var lateEvents = [WechatTransferDiagnostic]()
+let lateToken = diagnosticClient.addModuleListener(owns: { ownsLateTransfer && $0 == "late-diagnostic" },
+    onSubmitted: { _, _ in ownsLateTransfer = false }, onReceipt: { _ in },
+    transferDiagnosticSink: { { lateEvents.append($0) } })
+let successorToken = diagnosticClient.addModuleListener(owns: { !ownsLateTransfer && $0 == "late-diagnostic" },
+    onSubmitted: { _, _ in }, onReceipt: { _ in },
+    transferDiagnosticSink: { { _ in check(false, "late diagnostic must not be reassigned to a successor") } })
+transfer("late-diagnostic")
+check(diagnosticClient.cancelWithResult(requestID: "late-diagnostic") && !ownsLateTransfer, "cancellation releases the original business owner")
+let statusCountAtCancellation = diagnosticStatuses.count
+WXApi.sendCompletions.last!(true); drainSendAck()
+check(lateEvents.count == 1 && lateEvents[0].phase == "submission" && lateEvents[0].sdkAccepted == true,
+    "original listener receives one diagnostic when SDK returns after cancellation")
+check(diagnosticStatuses.count == statusCountAtCancellation && diagnosticStatuses.last?.1 == "cancelled"
+    && !diagnosticClient.hasPendingRequest(requestID: "late-diagnostic"), "late SDK acceptance cannot revive cancelled business submission")
+diagnosticClient.removeModuleListener(lateToken); diagnosticClient.removeModuleListener(successorToken)
+print("PASS: merchant diagnostics distinguish invalid input, SDK acceptance and callbacks")
