@@ -15,7 +15,7 @@ output = root / "build/swift-receipt"
 output.mkdir(parents=True, exist_ok=True)
 (output / "main.swift").write_text("import Foundation\n" + contracts + """
 protocol WXApiDelegate { func onReq(_ req: BaseReq); func onResp(_ resp: BaseResp) }
-class BaseResp { var errCode: Int32 = 0 }
+class BaseResp { var errCode: Int32 = 0; var errStr: String? }
 class SendAuthResp: BaseResp { var state: String?; var code: String? }
 class SendMessageToWXResp: BaseResp {}
 class WXOpenBusinessViewResp: BaseResp { var businessType = ""; var extMsg: String? }
@@ -34,6 +34,8 @@ class ReceiptProbe {
     var statuses: [String] = []
     var accepted = true
     func deliver(_ value: WechatReceipt) { receipt = value }
+    // 此夹具只验证业务回执；诊断监听由完整 Client probe 覆盖。
+    func reportTransferDiagnostic(_ value: WechatTransferDiagnostic, finish: () -> Void = {}) { finish() }
     func notifySubmitted(_ id: String, _ status: String) { statuses.append(status) }
     func begin(_ id: String, state: String? = nil, sharing: WechatSession.ShareMode? = nil) -> Bool {
         if let status = session.begin(id, state: state, sharing: sharing) { statuses.append(status); return false }
@@ -154,7 +156,7 @@ print("Production Swift image retries, early receipts, auth/transfer, unsent can
 """)
 # 直接编译生产字段/方法，不重写回放算法；SDK只在既有分享探针中替身。
 with (output / "main.swift").open("a") as fixture:
-    fixture.write("class ListenerProbe { let session = WechatSession(); let submitted: (String, String) -> Void = { _, _ in }\n" + listener_fields + listener_methods + """
+    fixture.write("class ListenerProbe { var transferDiagnostics: WechatTransferDiagnosticSink?; let session = WechatSession(); let submitted: (String, String) -> Void = { _, _ in }\n" + listener_fields + listener_methods + """
     func submit(_ id: String) { notifySubmitted(id, "requested") }
     func seed(_ id: String) { deliver(WechatReceipt(requestID: id, kind: .authorization, errorCode: 0, authorizationCode: nil, pageResult: nil)) }
 }

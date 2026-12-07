@@ -197,6 +197,7 @@ public final class WechatModule: KRBaseModule {
             result["sdkAccepted"] = value.sdkAccepted
             result["errorCode"] = value.errorCode
             result["pageResult"] = value.pageResult
+            result["pagePayloadState"] = value.pagePayloadState?.rawValue
             result["callbackHandled"] = value.callbackHandled
             result["callbackSource"] = value.callbackSource
             result["installed"] = value.installed

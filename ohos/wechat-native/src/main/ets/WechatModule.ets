@@ -1,5 +1,5 @@
 import { KRAny, KuiklyRenderBaseModule, KuiklyRenderCallback } from '@kuikly-open/render';
-import { WechatClient, WechatReceipt, WechatStatus, WechatTransferDiagnostic } from './WechatClient';
+import { WechatClient, WechatReceipt, WechatStatus, WechatTransferDiagnostic, WechatTransferPagePayloadState } from './WechatClient';
 interface Args { requestId: string; recipientId?: string; senderOpenId?: string; data: string; scene: string; url: string; title: string; description: string; thumbnail: string; merchantId: string; appId: string; packageValue: string; restoredRequestId: string; transferDiagnostics?: boolean; }
 interface TransferDiagnosticPayload {
   event: string;
@@ -12,6 +12,7 @@ interface TransferDiagnosticPayload {
   installed?: boolean;
   errorCode?: number;
   pageResult?: string;
+  pagePayloadState?: WechatTransferPagePayloadState;
   transactionMatched?: boolean;
   callbackHandled?: boolean;
   elapsedMs?: number;
@@ -124,6 +125,7 @@ export class WechatModule extends KuiklyRenderBaseModule {
           installed: event.installed,
           errorCode: event.errorCode,
           pageResult: event.pageResult,
+          pagePayloadState: event.pagePayloadState,
           transactionMatched: event.transactionMatched,
           callbackHandled: event.callbackHandled,
           elapsedMs: event.elapsedMs

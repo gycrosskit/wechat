@@ -4,6 +4,9 @@ package io.github.gycrosskit.wechat
 enum class WechatScene { SESSION, TIMELINE }
 /** SDK 明确归属、本地单笔候选或无证据；SINGLE_PENDING 不能当作 VERIFIED。 */
 enum class WechatAttribution { VERIFIED, SINGLE_PENDING, UNATTRIBUTED }
+
+/** 页面 result 的解析证据；不改变业务回执或证明资金到账。 */
+enum class WechatTransferPagePayloadState { MISSING, PARSE_FAILED, UNKNOWN, RECOGNIZED }
 /** 微信授权、分享或商家转账确认页；转账回执不表示到账。 */
 enum class WechatKind { AUTHORIZATION, SHARE, MERCHANT_TRANSFER }
 /** 提交状态；REQUESTED 只表示 SDK 受理。BUSY 保留兼容同 ID 重复持有，不作为跨类型互斥。 */

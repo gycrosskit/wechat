@@ -353,11 +353,12 @@ do {
     precondition(submission["event"] as? String == "transfer_diagnostic" && submission["platform"] as? String == "ios"
         && submission["stage"] as? String == "submission" && submission["sdkAccepted"] as? Bool == true
         && submission["installed"] as? Bool == true && submission["supported"] as? Bool == true && submission["elapsedMs"] as? Int == 25)
-    client.emitDiagnostic(.init(phase: "callback", errorCode: -2, errorMessage: "private SDK payload", pageResult: "cancel", callbackSource: "open_url"))
+    client.emitDiagnostic(.init(phase: "callback", errorCode: -2, errorMessage: "private SDK payload", pageResult: "cancel", callbackSource: "open_url", pagePayloadState: .recognized))
     precondition(ownerDiagnostics.count + otherDiagnostics.count == 2)
     let callback = otherDiagnostics.last ?? ownerDiagnostics.last!
     precondition(callback["stage"] as? String == "callback" && callback["attribution"] as? String == "UNATTRIBUTED"
-        && callback["requestId"] == nil && callback["errorMessage"] == nil && callback["errorCode"] as? Int32 == -2)
+        && callback["requestId"] == nil && callback["errorMessage"] == nil && callback["errorCode"] as? Int32 == -2
+        && callback["pagePayloadState"] as? String == "RECOGNIZED")
     other.invalidate()
     let beforeRelisten = ownerDiagnostics.count
     var replacementEvents = 0

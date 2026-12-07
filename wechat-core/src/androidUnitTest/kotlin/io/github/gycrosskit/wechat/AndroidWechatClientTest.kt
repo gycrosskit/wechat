@@ -182,6 +182,36 @@ class AndroidWechatClientTest {
         assertEquals("next-auth", store.saved?.requestId)
     }
 
+    @Test fun transferPayloadStatesFollowTheNativeParseBoundaryWithoutClaimingOwnership() {
+        val diagnostics = mutableListOf<WechatTransferDiagnostic>()
+        client.transferDiagnostics = { diagnostics += it }
+        client.openMerchantTransfer("current", "merchant", "app-id", "package")
+        val samples = listOf(
+            null to WechatTransferPagePayloadState.MISSING,
+            "{}" to WechatTransferPagePayloadState.MISSING,
+            "not json" to WechatTransferPagePayloadState.PARSE_FAILED,
+            "[]" to WechatTransferPagePayloadState.PARSE_FAILED,
+            "" to WechatTransferPagePayloadState.PARSE_FAILED,
+            """{"result":null}""" to WechatTransferPagePayloadState.UNKNOWN,
+            """{"result":7}""" to WechatTransferPagePayloadState.UNKNOWN,
+            """{"result":"private future value"}""" to WechatTransferPagePayloadState.UNKNOWN,
+            """{"result":""}""" to WechatTransferPagePayloadState.UNKNOWN,
+            """{"result":"success"}""" to WechatTransferPagePayloadState.RECOGNIZED,
+            """{"result":"fail"}""" to WechatTransferPagePayloadState.RECOGNIZED,
+            """{"result":"cancel"}""" to WechatTransferPagePayloadState.RECOGNIZED,
+        )
+        for ((payload, expected) in samples) {
+            WechatFactoryShadow.response = WXOpenBusinessView.Resp().apply {
+                transaction = "unmatched"; businessType = "requestMerchantTransfer"; extMsg = payload
+            }
+            assertTrue(client.handleIntent(Intent()))
+            assertEquals(expected, diagnostics.last { it.phase == "callback" }.pagePayloadState)
+            assertFalse(diagnostics.last { it.phase == "callback" }.transactionMatched!!)
+            assertTrue(client.hasPendingRequest("current"))
+        }
+        assertTrue(listener.receipts.isEmpty())
+    }
+
     @Test fun transferDiagnosticsDistinguishPreflightFromSdkRejectionAndException() {
         val events = mutableListOf<WechatTransferDiagnostic>()
         client.transferDiagnostics = { assertMain(); events.add(it) }
@@ -228,9 +258,9 @@ class AndroidWechatClientTest {
         idle()
         assertEquals(listOf(
             WechatTransferDiagnostic("submission", "transfer", sdkAccepted = true, supportApi = 0x28002d33, checkArgsPassed = true),
-            WechatTransferDiagnostic("callback", errorCode = -1, errorMessage = "SDK message", pageResult = "fail", transactionMatched = false),
+            WechatTransferDiagnostic("callback", errorCode = -1, errorMessage = "SDK message", pageResult = "fail", transactionMatched = false, pagePayloadState = WechatTransferPagePayloadState.RECOGNIZED),
             WechatTransferDiagnostic("callback_handled", callbackHandled = true),
-            WechatTransferDiagnostic("callback", "transfer", errorCode = -1, errorMessage = "SDK message", pageResult = "fail", transactionMatched = true),
+            WechatTransferDiagnostic("callback", "transfer", errorCode = -1, errorMessage = "SDK message", pageResult = "fail", transactionMatched = true, pagePayloadState = WechatTransferPagePayloadState.RECOGNIZED),
             WechatTransferDiagnostic("callback_handled", callbackHandled = true),
         ), events.map { it.copy(elapsedMs = null) })
         assertTrue(events.filter { it.phase == "callback_handled" }.all { (it.elapsedMs ?: -1) >= 0 })
@@ -280,6 +310,7 @@ class AndroidWechatClientTest {
         val callback = events.single { it.optString("stage") == "callback" }
         assertEquals("accepted", callback.getString("requestId"))
         assertEquals("cancel", callback.getString("pageResult"))
+        assertEquals("RECOGNIZED", callback.getString("pagePayloadState"))
         assertEquals(-2, callback.getInt("errorCode"))
         assertTrue(callback.getBoolean("transactionMatched"))
         assertFalse(callback.has("errorMessage"))

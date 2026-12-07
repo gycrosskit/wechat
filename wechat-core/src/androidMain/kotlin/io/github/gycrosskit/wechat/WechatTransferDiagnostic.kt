@@ -15,4 +15,5 @@ data class WechatTransferDiagnostic(
     val exceptionType: String? = null,
     val checkArgsPassed: Boolean? = null,
     val elapsedMs: Long? = null,
+    val pagePayloadState: WechatTransferPagePayloadState? = null,
 )

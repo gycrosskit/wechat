@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-19T08:49:24Z",
-  "updated_at": "2026-12-03T13:34:23Z",
+  "updated_at": "2026-12-07T08:19:58Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -47,9 +47,9 @@
     },
     "README.md": {
       "role": "index",
-      "sha256": "812935416ab632e06f5138aa6a29e0f7a81516bd373ad48f7944859d2ac35c8d",
-      "size": 15293,
-      "normalized_sha256": "812935416ab632e06f5138aa6a29e0f7a81516bd373ad48f7944859d2ac35c8d"
+      "sha256": "d33e1bcf198de05bfe30610cc0267d2885d6ce5109bc6f47df5d636d1a11af52",
+      "size": 15663,
+      "normalized_sha256": "d33e1bcf198de05bfe30610cc0267d2885d6ce5109bc6f47df5d636d1a11af52"
     },
     "VALIDATION.md": {
       "role": "index",
@@ -59,9 +59,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "85e11d71919ba970da4bb25df92df4765c103160a14dcd3cf323331ad3c763fa",
-      "size": 32133,
-      "normalized_sha256": "85e11d71919ba970da4bb25df92df4765c103160a14dcd3cf323331ad3c763fa"
+      "sha256": "d7d37592a2458957da6aa20958672b2f6b9e871aeb48b5859712c3e2e515b973",
+      "size": 33007,
+      "normalized_sha256": "d7d37592a2458957da6aa20958672b2f6b9e871aeb48b5859712c3e2e515b973"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -101,9 +101,9 @@
     },
     "docs/功能与平台差异.md": {
       "role": "index",
-      "sha256": "474e174943a1fd4a53c8430801da661fe7246c05f800776d43f01ff022a13db0",
-      "size": 24730,
-      "normalized_sha256": "474e174943a1fd4a53c8430801da661fe7246c05f800776d43f01ff022a13db0"
+      "sha256": "27cd2e54606063cd7b8d398fe071efdcf6c1f9c537ca512e3efc815bdb21e477",
+      "size": 25303,
+      "normalized_sha256": "27cd2e54606063cd7b8d398fe071efdcf6c1f9c537ca512e3efc815bdb21e477"
     },
     "docs/完整源码审查.md": {
       "role": "index",
@@ -113,9 +113,9 @@
     },
     "docs/开发与验证.md": {
       "role": "index",
-      "sha256": "b0fd46d80053207b51d2996ce6b8f27d1feb56fde9b128834eeb146257d8e540",
-      "size": 15066,
-      "normalized_sha256": "b0fd46d80053207b51d2996ce6b8f27d1feb56fde9b128834eeb146257d8e540"
+      "sha256": "c2e83940e358b9bc14867b0c7c7fa71a1ff028ce44ef48f31ebf7b0b3865b595",
+      "size": 16732,
+      "normalized_sha256": "c2e83940e358b9bc14867b0c7c7fa71a1ff028ce44ef48f31ebf7b0b3865b595"
     },
     "docs/指定联系人分享对齐.md": {
       "role": "index",
@@ -125,9 +125,9 @@
     },
     "docs/接入指南.md": {
       "role": "index",
-      "sha256": "e180f6ddba842b6bd87bbb03b9bee9ad3527fcb46cd7fa33e6fff2cf9513fb60",
-      "size": 25266,
-      "normalized_sha256": "e180f6ddba842b6bd87bbb03b9bee9ad3527fcb46cd7fa33e6fff2cf9513fb60"
+      "sha256": "6ec9470a5fab78cebf159334b127916ddf5a0bfb416de9dcfaea85942ba5205d",
+      "size": 26717,
+      "normalized_sha256": "6ec9470a5fab78cebf159334b127916ddf5a0bfb416de9dcfaea85942ba5205d"
     },
     "docs/远程闭合验收.md": {
       "role": "index",
@@ -184,15 +184,15 @@
     },
     "iosApp/Sources/GycWechatKuikly/WechatModule.swift": {
       "role": "index",
-      "sha256": "d5ef367f3c824218aa232a7bb4ad5a57684638303bbdd4fc5cad60458bc2707e",
-      "size": 16818,
-      "normalized_sha256": "d5ef367f3c824218aa232a7bb4ad5a57684638303bbdd4fc5cad60458bc2707e"
+      "sha256": "b13e35a0b08302fbfc4aa815d29ebe5a7b5d086d861b20c9ee4e658ece4e032f",
+      "size": 16892,
+      "normalized_sha256": "b13e35a0b08302fbfc4aa815d29ebe5a7b5d086d861b20c9ee4e658ece4e032f"
     },
     "iosApp/Sources/GycWechatNative/WechatClient.swift": {
       "role": "index",
-      "sha256": "f4e3b5a299846a65cf7da5e41a33a38717d958b0e3237d803d78b691c1e15a45",
-      "size": 25416,
-      "normalized_sha256": "f4e3b5a299846a65cf7da5e41a33a38717d958b0e3237d803d78b691c1e15a45"
+      "sha256": "70e6bc51d31c721d931c608b54af0b238688e9de02b6b51491c0fcecd71f5a26",
+      "size": 26322,
+      "normalized_sha256": "70e6bc51d31c721d931c608b54af0b238688e9de02b6b51491c0fcecd71f5a26"
     },
     "iosApp/Sources/GycWechatNative/WechatSession.swift": {
       "role": "index",
@@ -250,9 +250,9 @@
     },
     "ohos/wechat-native/Index.ets": {
       "role": "index",
-      "sha256": "182a28b798fc34e114ab381533113bd7c2927d309e6db9e2a1e8e7ac315ce91c",
-      "size": 311,
-      "normalized_sha256": "182a28b798fc34e114ab381533113bd7c2927d309e6db9e2a1e8e7ac315ce91c"
+      "sha256": "73eff4fab9135afb7f381cd26dd1930537952e83054fdac7aa84b521f20719f3",
+      "size": 343,
+      "normalized_sha256": "73eff4fab9135afb7f381cd26dd1930537952e83054fdac7aa84b521f20719f3"
     },
     "ohos/wechat-native/LICENSE": {
       "role": "index",
@@ -286,15 +286,15 @@
     },
     "ohos/wechat-native/src/main/ets/WechatClient.ets": {
       "role": "index",
-      "sha256": "c6dc0cb00a547adc9f89c4875034353045db3cc0fdfe4f336db2ba64a388d6de",
-      "size": 28082,
-      "normalized_sha256": "c6dc0cb00a547adc9f89c4875034353045db3cc0fdfe4f336db2ba64a388d6de"
+      "sha256": "c606d51aa6bc66a5b9f85512fa68becf6d9a6c5ed2896bd72a93d0698bcfa8b6",
+      "size": 28846,
+      "normalized_sha256": "c606d51aa6bc66a5b9f85512fa68becf6d9a6c5ed2896bd72a93d0698bcfa8b6"
     },
     "ohos/wechat-native/src/main/ets/WechatModule.ets": {
       "role": "index",
-      "sha256": "567161af40e24a8631991e1d9f70e3cfc83a8aaf9606315c0852dfc37aadc882",
-      "size": 8880,
-      "normalized_sha256": "567161af40e24a8631991e1d9f70e3cfc83a8aaf9606315c0852dfc37aadc882"
+      "sha256": "3ad9048121d7cb0c1fa4d88526fdfeaeceedf7a909565a9aff9d8660982cc5b9",
+      "size": 9017,
+      "normalized_sha256": "3ad9048121d7cb0c1fa4d88526fdfeaeceedf7a909565a9aff9d8660982cc5b9"
     },
     "ohos/wechat-native/src/main/ets/WechatPreferencesRequestStore.ets": {
       "role": "index",
@@ -418,15 +418,15 @@
     },
     "tests/swift-callback/main.swift": {
       "role": "index",
-      "sha256": "90b5135573c461ae85e00d986e35c1bd9572e7652aff632cae19052400be567d",
-      "size": 31148,
-      "normalized_sha256": "90b5135573c461ae85e00d986e35c1bd9572e7652aff632cae19052400be567d"
+      "sha256": "cc011434cad853e9f423132bc1aec6b32bf0a17a886d5f101a324393a37baa8f",
+      "size": 32972,
+      "normalized_sha256": "cc011434cad853e9f423132bc1aec6b32bf0a17a886d5f101a324393a37baa8f"
     },
     "tests/swift-receipt.py": {
       "role": "index",
-      "sha256": "065646cd4408104e9c5acad619a1b64aca51453fed491b80ebe777b7cf3ea85b",
-      "size": 12652,
-      "normalized_sha256": "065646cd4408104e9c5acad619a1b64aca51453fed491b80ebe777b7cf3ea85b"
+      "sha256": "74626def217afbfa12dda3c7f144162221f5a2a684fdf5291c9ee0009c1f6efd",
+      "size": 12921,
+      "normalized_sha256": "74626def217afbfa12dda3c7f144162221f5a2a684fdf5291c9ee0009c1f6efd"
     },
     "tests/test_jitpack_install.py": {
       "role": "index",
@@ -436,9 +436,9 @@
     },
     "tests/wechat.cjs": {
       "role": "index",
-      "sha256": "e99a1601758d6545e59b894eacc8ddcf9799a3020be77fe2bdf380510ea067d1",
-      "size": 66692,
-      "normalized_sha256": "e99a1601758d6545e59b894eacc8ddcf9799a3020be77fe2bdf380510ea067d1"
+      "sha256": "6806322d6df9d4be9c868836cebd0dc57cd21a9ff705a186ea3865c763732725",
+      "size": 67937,
+      "normalized_sha256": "6806322d6df9d4be9c868836cebd0dc57cd21a9ff705a186ea3865c763732725"
     },
     "verification/ci/test_cache_contract.py": {
       "role": "index",
@@ -502,9 +502,9 @@
     },
     "verification/gradle/src/receiverCommon/kotlin/KuiklyProbe.kt": {
       "role": "index",
-      "sha256": "7e55864e0cb1aa2c72a8bba8947c8129d49b1f18a73f6aa886d0c38b10e44706",
-      "size": 906,
-      "normalized_sha256": "7e55864e0cb1aa2c72a8bba8947c8129d49b1f18a73f6aa886d0c38b10e44706"
+      "sha256": "02aca0ba0e7f854f8d0d26fee64c7f6fa9aacbb2d8f8dc9fa1452d2d2ba23d15",
+      "size": 1105,
+      "normalized_sha256": "02aca0ba0e7f854f8d0d26fee64c7f6fa9aacbb2d8f8dc9fa1452d2d2ba23d15"
     },
     "verification/ohos/AppScope/app.json5": {
       "role": "index",
@@ -520,9 +520,9 @@
     },
     "verification/ohos/consumer/Index.ets": {
       "role": "index",
-      "sha256": "f6d453ded3c78ab92df4630970ec2d18fec92165ad209b23ebecbc5c0c4f13cb",
-      "size": 614,
-      "normalized_sha256": "f6d453ded3c78ab92df4630970ec2d18fec92165ad209b23ebecbc5c0c4f13cb"
+      "sha256": "1d958e5a73f4e253990b2dd37d4e03a5645b85e3c62421bc284f056fe086307b",
+      "size": 834,
+      "normalized_sha256": "1d958e5a73f4e253990b2dd37d4e03a5645b85e3c62421bc284f056fe086307b"
     },
     "verification/ohos/consumer/build-profile.json5": {
       "role": "index",
@@ -574,15 +574,15 @@
     },
     "verification/swift-consumer/Sources/WechatConsumer/Probe.swift": {
       "role": "index",
-      "sha256": "9acb38d32b52f8559ac0cb9deca7c8115f38da6e9b072bf7cb65e34676135fb5",
-      "size": 918,
-      "normalized_sha256": "9acb38d32b52f8559ac0cb9deca7c8115f38da6e9b072bf7cb65e34676135fb5"
+      "sha256": "babca3c84aae0f0f53538f04a4e640bb7a1f5fe848deec3314516a60671310db",
+      "size": 1061,
+      "normalized_sha256": "babca3c84aae0f0f53538f04a4e640bb7a1f5fe848deec3314516a60671310db"
     },
     "verification/swift-kuikly/MocksNative.swift": {
       "role": "index",
-      "sha256": "c03d18dbbe3ddf9c25c9fb199e1e1dcb0a452566b0c08ef4d4893c7db545b7bb",
-      "size": 5793,
-      "normalized_sha256": "c03d18dbbe3ddf9c25c9fb199e1e1dcb0a452566b0c08ef4d4893c7db545b7bb"
+      "sha256": "ece79a7a6fe03d3c1e2f07c68bd5279368b7162e0527da61930dc9fc5d4ebc4f",
+      "size": 6015,
+      "normalized_sha256": "ece79a7a6fe03d3c1e2f07c68bd5279368b7162e0527da61930dc9fc5d4ebc4f"
     },
     "verification/swift-kuikly/MocksRender.swift": {
       "role": "index",
@@ -604,9 +604,9 @@
     },
     "verification/swift-kuikly/main.swift": {
       "role": "index",
-      "sha256": "34d86900865422892a9cb85b0a9d891c4b17f20ad218b0988e2a46c5cc3e74a7",
-      "size": 26426,
-      "normalized_sha256": "34d86900865422892a9cb85b0a9d891c4b17f20ad218b0988e2a46c5cc3e74a7"
+      "sha256": "d2805fa747373e33b0251ba409e9df41000642f924ca75334b53fffe9fa07b14",
+      "size": 26524,
+      "normalized_sha256": "d2805fa747373e33b0251ba409e9df41000642f924ca75334b53fffe9fa07b14"
     },
     "verification/swift-kuikly/verify-public-api.py": {
       "role": "index",
@@ -640,27 +640,27 @@
     },
     "wechat-core/src/androidMain/kotlin/io/github/gycrosskit/wechat/AndroidWechatClient.kt": {
       "role": "index",
-      "sha256": "5bf97d3dda72da3935ab7b9e02c6a65e551e223b77789cebda2b7d1652a3f6d0",
-      "size": 25085,
-      "normalized_sha256": "5bf97d3dda72da3935ab7b9e02c6a65e551e223b77789cebda2b7d1652a3f6d0"
+      "sha256": "0b097e079d02d19a63605d8f6fcf77adaffcff346f915b254b4a3c1690396208",
+      "size": 25752,
+      "normalized_sha256": "0b097e079d02d19a63605d8f6fcf77adaffcff346f915b254b4a3c1690396208"
     },
     "wechat-core/src/androidMain/kotlin/io/github/gycrosskit/wechat/WechatTransferDiagnostic.kt": {
       "role": "index",
-      "sha256": "2cc4b90106330cad609a7cbb80d2d7a2e39f6a607c88509a9d05517afb34b411",
-      "size": 660,
-      "normalized_sha256": "2cc4b90106330cad609a7cbb80d2d7a2e39f6a607c88509a9d05517afb34b411"
+      "sha256": "6a43fb8aa2b12fd1ca92ebce0ad7ed37f882a4ecc2d39261bb0301c4808a474e",
+      "size": 726,
+      "normalized_sha256": "6a43fb8aa2b12fd1ca92ebce0ad7ed37f882a4ecc2d39261bb0301c4808a474e"
     },
     "wechat-core/src/androidUnitTest/kotlin/io/github/gycrosskit/wechat/AndroidWechatClientTest.kt": {
       "role": "index",
-      "sha256": "f6803acaaa8cc96a962a08b4b79bde91654370d5e24174b4b6f5f56331d2f5a2",
-      "size": 41047,
-      "normalized_sha256": "f6803acaaa8cc96a962a08b4b79bde91654370d5e24174b4b6f5f56331d2f5a2"
+      "sha256": "dc7585c45d164d3b4cc2b67313f91c797f79a13a526ba575396dd0f5878c2760",
+      "size": 43082,
+      "normalized_sha256": "dc7585c45d164d3b4cc2b67313f91c797f79a13a526ba575396dd0f5878c2760"
     },
     "wechat-core/src/commonMain/kotlin/io/github/gycrosskit/wechat/WechatClient.kt": {
       "role": "index",
-      "sha256": "febd0244d6182ef80a36dc13951d222eed6b1d4907f224ed3bdfaf38e9a627a9",
-      "size": 7179,
-      "normalized_sha256": "febd0244d6182ef80a36dc13951d222eed6b1d4907f224ed3bdfaf38e9a627a9"
+      "sha256": "328b41c7c893f5a3100b222eb7dfec227c39ce99579863c6dbc888aa2058ad39",
+      "size": 7354,
+      "normalized_sha256": "328b41c7c893f5a3100b222eb7dfec227c39ce99579863c6dbc888aa2058ad39"
     },
     "wechat-core/src/commonMain/kotlin/io/github/gycrosskit/wechat/WechatSession.kt": {
       "role": "index",
@@ -700,9 +700,9 @@
     },
     "wechat-core/src/jvmTest/kotlin/io/github/gycrosskit/wechat/kuikly/WechatModuleCancelTest.kt": {
       "role": "index",
-      "sha256": "ca06f695ec47a25fae97075606f2500e02ca16b157aba88b343da97c01615956",
-      "size": 11136,
-      "normalized_sha256": "ca06f695ec47a25fae97075606f2500e02ca16b157aba88b343da97c01615956"
+      "sha256": "58044ecccdc48cc37e8f87a238bcd5927a55391a435efba5986dd098717dc689",
+      "size": 12793,
+      "normalized_sha256": "58044ecccdc48cc37e8f87a238bcd5927a55391a435efba5986dd098717dc689"
     },
     "wechat-core/src/ohosArm64Main/kotlin/io/github/gycrosskit/wechat/WechatCapabilities.kt": {
       "role": "index",
@@ -718,15 +718,15 @@
     },
     "wechat-kuikly/src/androidMain/kotlin/io/github/gycrosskit/wechat/kuikly/AndroidWechatModule.kt": {
       "role": "index",
-      "sha256": "880b05dfe34a9f2963563581627bc7890cfd67f88dc226f100442af1d150903f",
-      "size": 8584,
-      "normalized_sha256": "880b05dfe34a9f2963563581627bc7890cfd67f88dc226f100442af1d150903f"
+      "sha256": "230a0ba1af0c4da93621940d3dd5a64ae2b07de23200b60ee6b1ed9958ea8a40",
+      "size": 8666,
+      "normalized_sha256": "230a0ba1af0c4da93621940d3dd5a64ae2b07de23200b60ee6b1ed9958ea8a40"
     },
     "wechat-kuikly/src/commonMain/kotlin/io/github/gycrosskit/wechat/kuikly/WechatModule.kt": {
       "role": "index",
-      "sha256": "e2333cf95475d2510c58ed436fbe1f05c68013ed9373b3121ef7bb6d6c0fcd31",
-      "size": 15933,
-      "normalized_sha256": "e2333cf95475d2510c58ed436fbe1f05c68013ed9373b3121ef7bb6d6c0fcd31"
+      "sha256": "575d8518cc55d5978c6ef7bc2f630a44555f7e9e0ebfae3d7f36baa0289cc503",
+      "size": 16139,
+      "normalized_sha256": "575d8518cc55d5978c6ef7bc2f630a44555f7e9e0ebfae3d7f36baa0289cc503"
     }
   },
   "managed_scope": {

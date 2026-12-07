@@ -79,6 +79,32 @@ class WechatModuleCancelTest {
         assertEquals(4, diagnostics.size)
     }
 
+    @Test fun payloadStateIsOptionalWhitelistedAndNeverCreatesBusinessReceiptOwnership() {
+        val module = WechatModule(); val listener = Listener(); val events = mutableListOf<WechatTransferDiagnosticEvent>()
+        module.transferDiagnostics = { events += it }; module.attach(listener)
+        val transport = module.calls.first()
+        fun callback(platform: String, state: String?) = JSONObject().apply {
+            put("event", "transfer_diagnostic"); put("platform", platform); put("stage", "callback")
+            put("requestId", "original"); put("transactionMatched", true)
+            state?.let { put("pagePayloadState", it) }
+        }
+        for (platform in listOf("android", "ios", "ohos")) {
+            for (state in WechatTransferPagePayloadState.entries) {
+                transport.deliver(callback(platform, state.name))
+                assertEquals(state, events.last().pagePayloadState)
+                assertEquals(if (platform == "ios") WechatAttribution.UNATTRIBUTED else WechatAttribution.VERIFIED, events.last().attribution)
+                assertEquals(if (platform == "ios") null else "original", events.last().requestId)
+                assertNull(events.last().pageResult)
+            }
+            for (missing in listOf(null, "private raw", "FUTURE_STATE")) {
+                transport.deliver(callback(platform, missing)); assertNull(events.last().pagePayloadState)
+            }
+        }
+        transport.deliver(callback("android", "RECOGNIZED").apply { put("stage", "submission") })
+        assertNull(events.last().pagePayloadState)
+        assertTrue(listener.receipts.isEmpty()); module.dispose()
+    }
+
     @Test fun base64ImagesCrossBridgeWithoutDecodingOrReencodingAndRespectCallerLimit() {
         val module = WechatModule(); val listener = Listener(); module.attach(listener)
         val valid = listOf("AQ==", "AQ", " A Q = = ", "data:image/png;base64,AQ==")

@@ -1,4 +1,4 @@
-import { WechatClient, WechatModule, WechatReceipt, WechatPreferencesRequestStore } from '@gycrosskit/wechat-native';
+import { WechatClient, WechatModule, WechatReceipt, WechatPreferencesRequestStore, WechatTransferDiagnostic, WechatTransferPagePayloadState } from '@gycrosskit/wechat-native';
 import { common, Want } from '@kit.AbilityKit';
 // 只编译公开持久化 API；不发起 SDK 授权或业务恢复。
 export function probe(context: common.UIAbilityContext, want: Want): WechatClient {
@@ -8,3 +8,7 @@ export function probe(context: common.UIAbilityContext, want: Want): WechatClien
   return client;
 }
 export { WechatModule };
+
+export function transferDiagnosticPayloadProbe(event: WechatTransferDiagnostic): WechatTransferPagePayloadState | undefined {
+  return event.pagePayloadState;
+}

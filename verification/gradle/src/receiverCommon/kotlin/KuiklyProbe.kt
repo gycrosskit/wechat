@@ -15,3 +15,6 @@ suspend fun base64SubmissionProbe(module: WechatModule) =
     module.awaitSubmission("image-probe", WechatKind.SHARE) {
         shareImageBase64("image-probe", "AQ==", WechatScene.SESSION, maximumBytes = 1024)
     }
+
+fun transferDiagnosticPayloadProbe(event: io.github.gycrosskit.wechat.kuikly.WechatTransferDiagnosticEvent):
+    io.github.gycrosskit.wechat.WechatTransferPagePayloadState? = event.pagePayloadState

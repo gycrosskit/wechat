@@ -70,6 +70,21 @@ const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve()
  assert.equal(await client.shareWebPage('25m', 'https://example.com', '', '', Buffer.alloc(25 * 1024 * 1024).toString('base64'), 'session'), 'requested');
  const largeThumb = sent.at(-1); client.onResp(response(wx.SendMessageToWXResp, largeThumb));
  assert.equal(await client.shareImage('scene-invalid', 'aA==', 'other'), 'invalid_content');
+ const payloadDiagnostics = [];
+ client.transferDiagnostics = event => payloadDiagnostics.push(event);
+ const payloadSamples = [[undefined, 'MISSING'], ['{}', 'MISSING'], ['broken', 'PARSE_FAILED'], ['', 'PARSE_FAILED'],
+   ['[]', 'PARSE_FAILED'], ['null', 'PARSE_FAILED'], ['{"result":null}', 'UNKNOWN'], ['{"result":7}', 'UNKNOWN'],
+   ['{"result":""}', 'UNKNOWN'], ['{"result":"private future value"}', 'UNKNOWN'],
+   ['{"result":"success"}', 'RECOGNIZED'], ['{"result":"fail"}', 'RECOGNIZED'], ['{"result":"cancel"}', 'RECOGNIZED']];
+ const receiptCountBeforePayload = receipts.length;
+ for (const [extMsg, expected] of payloadSamples) {
+   client.onResp(Object.assign(new wx.OpenBusinessViewResp(), { transaction: 'unmatched-payload', businessType: 'requestMerchantTransfer', errCode: 0, extMsg }));
+   await flush();
+   const observed = payloadDiagnostics.at(-1);
+   assert.equal(observed.pagePayloadState, expected); assert.equal(observed.transactionMatched, false);
+   assert(!JSON.stringify(observed).includes('private')); assert(!('extMsg' in observed));
+ }
+ assert.equal(receipts.length, receiptCountBeforePayload, 'payload classification never creates receipt ownership');
  const diagnostics = [];
  client.transferDiagnostics = event => { diagnostics.push(event); throw Error('diagnostic observer'); };
  assert.equal(await client.openMerchantTransfer('transfer', 'merchant', 'app', ' p=+&\u4e2d '), 'requested');
@@ -377,6 +392,7 @@ const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve()
  assert.equal(matchedEvent.event, 'transfer_diagnostic'); assert.equal(matchedEvent.platform, 'ohos');
  assert.equal(matchedEvent.stage, 'callback'); assert.equal(matchedEvent.transactionMatched, true);
  assert.equal(matchedEvent.errorCode, -2); assert.equal(matchedEvent.pageResult, 'cancel');
+ assert.equal(matchedEvent.pagePayloadState, 'RECOGNIZED');
  assert.equal(matchedEvent.requestId, 'owned-diagnostics'); assert(!JSON.stringify(matchedEvent).includes('private'));
  assert.equal(elapsedEvent.stage, 'submission'); assert.equal(elapsedEvent.requestId, 'owned-diagnostics');
  assert.equal(elapsedEvent.elapsedMs, 46); assert.equal(elapsedEvent.sdkAccepted, true);

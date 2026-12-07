@@ -1,5 +1,7 @@
 # GY CrossKit Wechat
 
+未发布源码候选新增可选 `WechatTransferDiagnosticEvent.pagePayloadState`，区分转账页面结果缺失、解析失败、未知与已识别。沿现有诊断监听交付，三端原生/桥与公共层须配套升级；旧制品缺字段时为 null，不改变回执归属或到账语义，见[转账诊断接入](docs/接入指南.md#商家转账诊断)。
+
 新版 Maven 发布由 Jenkins 生成同版本归档、`source-receipt.json` 和 `SHA256SUMS`。JitPack 核对标签来源、归档尺寸和摘要后安装同一份制品。历史发布按原版本 Tag 复验。
 
 Kuikly 由宿主统一选择版本；组件构建基线、允许范围及消费验证边界见[功能与平台差异](docs/功能与平台差异.md#kuikly-版本与宿主选择)。
