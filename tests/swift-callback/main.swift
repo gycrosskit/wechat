@@ -390,3 +390,24 @@ check(diagnosticStatuses.count == statusCountAtCancellation && diagnosticStatuse
     && !diagnosticClient.hasPendingRequest(requestID: "late-diagnostic"), "late SDK acceptance cannot revive cancelled business submission")
 diagnosticClient.removeModuleListener(lateToken); diagnosticClient.removeModuleListener(successorToken)
 print("PASS: merchant diagnostics distinguish invalid input, SDK acceptance and callbacks")
+
+WXApi.reset()
+var payloadObservations = [WechatTransferDiagnostic](), payloadReceipts = [WechatReceipt]()
+let payloadClient = WechatClient(appID: "wxapp", universalLink: "https://example.com/wx", onSubmitted: { _, _ in }, onReceipt: { payloadReceipts.append($0) })
+payloadClient.transferDiagnostics = { payloadObservations.append($0) }
+let payloadSamples: [(String?, WechatTransferPagePayloadState)] = [
+    (nil, .missing), ("{}", .missing), ("broken", .parseFailed), ("", .parseFailed), ("[]", .parseFailed), ("null", .parseFailed),
+    (#"{"result":null}"#, .unknown), (#"{"result":7}"#, .unknown), (#"{"result":""}"#, .unknown),
+    (#"{"result":"private future value"}"#, .unknown), (#"{"result":"success"}"#, .recognized),
+    (#"{"result":"fail"}"#, .recognized), (#"{"result":"cancel"}"#, .recognized)
+]
+for (payload, expected) in payloadSamples {
+    let response = WXOpenBusinessViewResp(); response.extMsg = payload
+    payloadClient.onResp(response)
+    check(payloadObservations.last?.pagePayloadState == expected, "page payload state must follow actual JSON/result boundary")
+    check(payloadObservations.last?.requestID == nil && payloadObservations.last?.transactionMatched == nil, "payload evidence cannot invent iOS attribution")
+    check(payloadReceipts.last?.requestID == nil && payloadReceipts.last?.attribution == .unattributed, "iOS business receipt remains unattributed")
+    check(payloadObservations.last?.pageResult == nil || ["success", "fail", "cancel"].contains(payloadObservations.last!.pageResult!), "diagnostic page result stays whitelisted")
+}
+check(payloadReceipts.count == payloadSamples.count, "all original unattributed business receipts remain delivered")
+print("PASS: transfer page payload missing, parse failure, unknown and recognized states preserve iOS unattributed receipts")

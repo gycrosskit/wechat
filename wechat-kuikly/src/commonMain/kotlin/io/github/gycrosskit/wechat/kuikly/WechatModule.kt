@@ -210,6 +210,7 @@ data class WechatTransferDiagnosticEvent(
     val attribution: WechatAttribution?,
     val callbackHandled: Boolean?,
     val callbackSource: String?,
+    val pagePayloadState: WechatTransferPagePayloadState? = null,
 )
 
 private fun JSONObject.transferDiagnostic(): WechatTransferDiagnosticEvent? {
@@ -247,6 +248,7 @@ private fun JSONObject.transferDiagnostic(): WechatTransferDiagnosticEvent? {
         accepted, optionalBoolean("checkArgsPassed"), opt("supportApi")?.toString()?.toIntOrNull(),
         optionalBoolean("installed"), optionalBoolean("supported"), code, page, attribution, handled,
         optString("callbackSource").takeIf { it == "open_url" || it == "universal_link" },
+        if (stage == "callback") WechatTransferPagePayloadState.entries.firstOrNull { it.name == optString("pagePayloadState") } else null,
     )
 }
 

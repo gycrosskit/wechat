@@ -313,7 +313,18 @@ class AndroidWechatClient(context: Context, appId: String, listener: WechatListe
         }
         val pending = try { session.consume(resp.transaction, kind, (resp as? SendAuth.Resp)?.state) } catch (_: Exception) { null }
         if (pending == null && (kind != WechatKind.MERCHANT_TRANSFER || !hasDiagnosticObserver())) return
-        val page = (resp as? WXOpenBusinessView.Resp)?.extMsg?.let { runCatching { JSONObject(it).optString("result").takeIf(String::isNotBlank) }.getOrNull() }
+        var pagePayloadState = WechatTransferPagePayloadState.MISSING
+        val page = (resp as? WXOpenBusinessView.Resp)?.extMsg?.let { raw ->
+            runCatching {
+                val parsed = JSONObject(raw)
+                pagePayloadState = when {
+                    !parsed.has("result") -> WechatTransferPagePayloadState.MISSING
+                    parsed.opt("result") is String && parsed.optString("result") in setOf("success", "fail", "cancel") -> WechatTransferPagePayloadState.RECOGNIZED
+                    else -> WechatTransferPagePayloadState.UNKNOWN
+                }
+                parsed.optString("result").takeIf(String::isNotBlank)
+            }.onFailure { pagePayloadState = WechatTransferPagePayloadState.PARSE_FAILED }.getOrNull()
+        }
         if (kind == WechatKind.MERCHANT_TRANSFER) diagnose {
             WechatTransferDiagnostic(
                 phase = "callback",
@@ -322,6 +333,7 @@ class AndroidWechatClient(context: Context, appId: String, listener: WechatListe
                 errorMessage = resp.errStr,
                 pageResult = page?.takeIf { it == "success" || it == "fail" || it == "cancel" },
                 transactionMatched = pending != null,
+                pagePayloadState = pagePayloadState,
             )
         }
         if (pending == null) return

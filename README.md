@@ -1,10 +1,12 @@
 # GY CrossKit Wechat
 
+未发布源码候选新增可选 `WechatTransferDiagnosticEvent.pagePayloadState`，区分转账页面结果缺失、解析失败、未知与已识别。沿现有诊断监听交付，三端原生/桥与公共层须配套升级；旧制品缺字段时为 null，不改变回执归属或到账语义，见[转账诊断接入](docs/接入指南.md#商家转账诊断)。
+
 新版 Maven 发布由 Jenkins 生成同版本归档、`source-receipt.json` 和 `SHA256SUMS`。JitPack 核对标签来源、归档尺寸和摘要后安装同一份制品。历史发布按原版本 Tag 复验。
 
 Kuikly 由宿主统一选择版本；组件构建基线、允许范围及消费验证边界见[功能与平台差异](docs/功能与平台差异.md#kuikly-版本与宿主选择)。
 
-> `1.1.4` 为三端商家转账诊断版本。下方坐标在对应渠道发布并可安装后使用。Renderer 构建基线保持 `2.29.1`。
+> `1.1.5` 候选补充三端商家转账回执的页面载荷状态。下方坐标在对应渠道发布并可安装后使用。Renderer 构建基线保持 `2.29.1`。
 
 当前维护实现包含按类型当前轮及通用接线下沉能力：登录、分享、转账互不等待；同类型新请求替换旧轮，并通知本地取消，不伪造 SDK 回执。图片与网页共用分享轮次；通用回执投影、平台归属能力、Base64 直通和 OHOS 监听恢复由组件统一提供。iOS 无 transaction 的候选限制保留。这些实现已包含于现有 Maven 1.1.0 / Native 1.1.1 / HAR 1.1.2；本轮只统一渠道版本，宿主依赖与设备行为仍需独立验收。合同见[按类型当前轮](docs/功能与平台差异.md#按类型当前轮合同)。
 
@@ -67,24 +69,24 @@ dependencyResolutionManagement {
     }
 }
 // commonMain.dependencies
-implementation("com.github.gycrosskit.wechat:wechat-core:1.1.4")
+implementation("com.github.gycrosskit.wechat:wechat-core:1.1.5")
 // Android/iOS/OHOS Kuikly 宿主额外添加：
-implementation("com.github.gycrosskit.wechat:wechat-kuikly:1.1.4")
+implementation("com.github.gycrosskit.wechat:wechat-kuikly:1.1.5")
 ```
 
 iOS 选择 Git Pod，或 Xcode 的 Swift Package：
 
 ```ruby
-pod 'GycWechatNative', :git => 'https://github.com/gycrosskit/wechat.git', :tag => 'native-1.1.4'
+pod 'GycWechatNative', :git => 'https://github.com/gycrosskit/wechat.git', :tag => 'native-1.1.5'
 ```
 
-Swift Package URL 为 `https://github.com/gycrosskit/wechat.git`，固定 revision/tag 为 `native-1.1.4`，产品 `GycWechatNative`。使用 Swift Package 时，宿主须提供并链接官方 XCFramework。Git Pod 自动安装精确版本的厂商依赖。`/Kuikly` subspec 已包含 Native。
+Swift Package URL 为 `https://github.com/gycrosskit/wechat.git`，固定 revision/tag 为 `native-1.1.5`，产品 `GycWechatNative`。使用 Swift Package 时，宿主须提供并链接官方 XCFramework。Git Pod 自动安装精确版本的厂商依赖。`/Kuikly` subspec 已包含 Native。
 
 HarmonyOS 从私有 OHPM 安装对应精确版本，Registry 安装与宿主编译按对应 Jenkins 回执核验。
 
 ```sh
 # 仅 Registry 精确版本可查询、可安装后使用；审核受理不等于上架。
-ohpm install @gycrosskit/wechat-native@1.1.4
+ohpm install @gycrosskit/wechat-native@1.1.5
 ```
 
 受控发布由原发布器按版本确定 dist-tag：正式版使用默认 `latest`，预发布使用 `candidate-<完整版本>`；不手工固定 `next`，未知结果沿原 journal 查回。Registry 安装和 ArkTS 编译分别验收，操作入口见[开发与验证](docs/开发与验证.md#鸿蒙发布与消费)。

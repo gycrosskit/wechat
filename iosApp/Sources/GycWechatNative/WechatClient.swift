@@ -29,6 +29,9 @@ public struct WechatReceipt {
     public var attribution: WechatAttribution = .unattributed
 }
 
+/// 页面 result 的解析证据；不改变业务回执或证明资金到账。
+public enum WechatTransferPagePayloadState: String { case missing = "MISSING", parseFailed = "PARSE_FAILED", unknown = "UNKNOWN", recognized = "RECOGNIZED" }
+
 /// 转账诊断与业务回执独立。SDK 错误文本供现场排查，可能含敏感信息。
 public struct WechatTransferDiagnostic {
     public let phase: String
@@ -47,11 +50,13 @@ public struct WechatTransferDiagnostic {
     public let supported: Bool?
     /// 从提交到 SDK 返回的单调时钟耗时。
     public let elapsedMs: Int?
+    public let pagePayloadState: WechatTransferPagePayloadState?
 
     init(phase: String, requestID: String? = nil, failureStage: String? = nil, sdkAccepted: Bool? = nil,
          errorCode: Int32? = nil, errorMessage: String? = nil, pageResult: String? = nil,
          callbackHandled: Bool? = nil, callbackSource: String? = nil,
-         installed: Bool? = nil, supported: Bool? = nil, elapsedMs: Int? = nil) {
+         installed: Bool? = nil, supported: Bool? = nil, elapsedMs: Int? = nil,
+         pagePayloadState: WechatTransferPagePayloadState? = nil) {
         self.phase = phase
         self.requestID = requestID
         self.failureStage = failureStage
@@ -64,6 +69,7 @@ public struct WechatTransferDiagnostic {
         self.installed = installed
         self.supported = supported
         self.elapsedMs = elapsedMs
+        self.pagePayloadState = pagePayloadState
     }
 }
 
@@ -323,11 +329,17 @@ public final class WechatClient: NSObject, WXApiDelegate {
             let data = transfer.extMsg?.data(using: .utf8)
             let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
             let pageResult = json?["result"] as? String
+            let pagePayloadState: WechatTransferPagePayloadState
+            if transfer.extMsg == nil { pagePayloadState = .missing }
+            else if json == nil { pagePayloadState = .parseFailed }
+            else if json?["result"] == nil { pagePayloadState = .missing }
+            else if let pageResult, ["success", "fail", "cancel"].contains(pageResult) { pagePayloadState = .recognized }
+            else { pagePayloadState = .unknown }
             let diagnosticPageResult = pageResult.flatMap { ["success", "fail", "cancel"].contains($0) ? $0 : nil }
             let errorCode = resp.errCode
             let errorMessage = resp.errStr
             reportTransferDiagnostic(.init(phase: "callback", errorCode: errorCode, errorMessage: errorMessage,
-                                           pageResult: diagnosticPageResult, callbackSource: callbackSource)) {
+                                           pageResult: diagnosticPageResult, callbackSource: callbackSource, pagePayloadState: pagePayloadState)) {
                 deliver(WechatReceipt(requestID: nil, kind: .merchantTransfer, errorCode: errorCode, authorizationCode: nil, pageResult: pageResult))
             }
         } else { finishCallback(callbackDigest, handled: true) }

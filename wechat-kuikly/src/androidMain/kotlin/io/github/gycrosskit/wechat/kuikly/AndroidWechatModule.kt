@@ -112,6 +112,7 @@ class AndroidWechatModule(private val client: AndroidWechatClient) : KuiklyRende
             diagnostic.checkArgsPassed?.let { put("checkArgsPassed", it) }
             diagnostic.errorCode?.let { put("errorCode", it) }
             diagnostic.pageResult?.let { put("pageResult", it) }
+            diagnostic.pagePayloadState?.let { put("pagePayloadState", it.name) }
             diagnostic.transactionMatched?.let { put("transactionMatched", it) }
             diagnostic.callbackHandled?.let { put("callbackHandled", it) }
             diagnostic.elapsedMs?.let { put("elapsedMs", it) }

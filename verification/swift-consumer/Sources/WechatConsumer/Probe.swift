@@ -19,3 +19,7 @@ public final class AuthorizationStoreProbe: WechatAuthorizationStore {
     public func load() -> WechatPendingAuthorization? { request }
     public func save(_ request: WechatPendingAuthorization?) { self.request = request }
 }
+
+public func transferDiagnosticPayloadProbe(event: WechatTransferDiagnostic) -> WechatTransferPagePayloadState? {
+    event.pagePayloadState
+}
