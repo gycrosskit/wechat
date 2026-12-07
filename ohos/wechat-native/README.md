@@ -1,6 +1,6 @@
 # GY CrossKit Wechat Native
 
-本包版本为 **1.1.4**，配套 Maven（core/Kuikly）`1.1.4` 与 iOS Git Pod/SPM `native-1.1.4`。发版后按各渠道的精确版本验证安装。
+本包版本为 **1.1.5**，配套 Maven（core/Kuikly）`1.1.5` 与 iOS Git Pod/SPM `native-1.1.5`。发版后按各渠道的精确版本验证安装。
 
 HarmonyOS 微信授权、图片/网页分享与商家转账确认页入口，依赖 `@tencent/wechat_open_sdk` `1.0.23`、Kuikly Renderer `2.29.1`，要求 API 22。
 
@@ -8,7 +8,7 @@ HarmonyOS 微信授权、图片/网页分享与商家转账确认页入口，依
 
 ```sh
 # 仅 Registry 精确版本已上架、可安装后使用。
-ohpm install @gycrosskit/wechat-native@1.1.4
+ohpm install @gycrosskit/wechat-native@1.1.5
 ```
 
 候选发布后从私有 OHPM 安装精确版本，核对 Jenkins 发布回执、Registry 下载字节和安装结果。

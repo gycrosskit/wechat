@@ -11,6 +11,7 @@ export type WechatStatus = 'requested' | 'busy' | 'not_installed' | 'unsupported
 /** 已验证 transaction/state 的回执；OAuth code 禁止日志/持久化，pageResult 不证明到账。 */
 export interface WechatReceipt { requestId: string; kind: string; errorCode: number; authorizationCode?: string; pageResult?: string; }
 /** 仅供宿主诊断，不代表业务回执或到账；errorMessage 来自 SDK，勿直接写日志。 */
+export type WechatTransferPagePayloadState = 'MISSING' | 'PARSE_FAILED' | 'UNKNOWN' | 'RECOGNIZED';
 export interface WechatTransferDiagnostic {
   readonly phase: 'preflight' | 'submission' | 'callback' | 'callback_handled';
   readonly requestId?: string;
@@ -21,6 +22,7 @@ export interface WechatTransferDiagnostic {
   readonly errorCode?: number;
   readonly errorMessage?: string;
   readonly pageResult?: 'success' | 'fail' | 'cancel';
+  readonly pagePayloadState?: WechatTransferPagePayloadState;
   readonly transactionMatched?: boolean;
   readonly callbackHandled?: boolean;
   readonly elapsedMs?: number;
@@ -181,13 +183,25 @@ export class WechatClient implements wx.WXApiEventHandler {
       const requestId = transactionMatched ? current?.id : undefined;
       const recipient = this.transferDiagnosticRecipient(requestId);
       if (transactionMatched || this.transferDiagnostics || recipient) {
-        try { const parsed = JSON.parse(transfer.extMsg ?? '{}') as PageResult; if (typeof parsed?.result === 'string') { page = parsed.result; } } catch (_) {}
+        let pagePayloadState: WechatTransferPagePayloadState = 'MISSING';
+        if (transfer.extMsg !== undefined && transfer.extMsg !== null) {
+          try {
+            const parsed = JSON.parse(transfer.extMsg) as PageResult;
+            if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) { pagePayloadState = 'PARSE_FAILED'; }
+            else {
+              if (typeof parsed.result === 'string') { page = parsed.result; }
+              pagePayloadState = !Object.keys(parsed).includes('result') ? 'MISSING' :
+                (page === 'success' || page === 'fail' || page === 'cancel' ? 'RECOGNIZED' : 'UNKNOWN');
+            }
+          } catch (_) { pagePayloadState = 'PARSE_FAILED'; }
+        }
         this.diagnoseTransfer({
           phase: 'callback',
           requestId,
           errorCode: transfer.errCode,
           errorMessage: transfer.errStr,
           pageResult: page === 'success' || page === 'fail' || page === 'cancel' ? page : undefined,
+          pagePayloadState,
           transactionMatched
         }, recipient);
       }

@@ -29,6 +29,7 @@ public struct WechatReceipt {
         self.errorCode = errorCode; self.attribution = attribution; self.authorizationCode = authorizationCode
     }
 }
+public enum WechatTransferPagePayloadState: String { case missing = "MISSING", parseFailed = "PARSE_FAILED", unknown = "UNKNOWN", recognized = "RECOGNIZED" }
 public struct WechatTransferDiagnostic {
     let phase: String
     var requestID: String? = nil
@@ -42,6 +43,7 @@ public struct WechatTransferDiagnostic {
     var installed: Bool? = nil
     var supported: Bool? = nil
     var elapsedMs: Int? = nil
+    var pagePayloadState: WechatTransferPagePayloadState? = nil
 }
 public typealias WechatTransferDiagnosticSink = (WechatTransferDiagnostic) -> Void
 public final class WechatClient {
