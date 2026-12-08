@@ -4,11 +4,11 @@
 .gitattributes[FV4T]: F:统一文本LF检出以保持AOCI原始字节摘要一致 | R:- | A:- | S:二进制保持原字节
 .gitignore[FV4T]: F:排除构建缓存、本机配置、验证产物与CI下发脚本 | R:- | A:- | S:-
 AGENTS.md[SQ8L]: F:约束微信可信pending与回执归属并定义AOCI认知读取维护合同 | R:code:wechat-core/src/commonMain/kotlin/io/github/gycrosskit/wechat/WechatSession.kt | A:- | S:存储失败必须阻止提交或消费，外部回跳不能重建可信资格；REQUESTED和转账页success不证明业务完成或到账
-CHANGELOG.md[SV4T]: F:记录微信组件 Maven、iOS 原生和鸿蒙各版本的变更 | R:- | A:1.1.5 | S:1.1.5 页面载荷分类只用于诊断，iOS 仍保留未归属。历史制品身份沿用原标签。
+CHANGELOG.md[SV4T]: F:记录微信组件各渠道版本和Harmony兼容变更 | R:- | A:- | S:HAR1.1.6仅调整最低兼容API20，其他渠道保持1.1.5
 GycWechatNative.podspec[FV7T]: F:定义 iOS Native 和可选 Kuikly Pod 1.1.5、微信 XCFramework 依赖 | R:code:iosApp/Sources/GycWechatNative/WechatClient.swift | A:GycWechatNative/Native,GycWechatNative/Kuikly | S:静态 framework，最低 iOS 15。Kuikly 由可选 subspec 接线。
 LICENSE[SS2M]: F:规定Apache2许可、分发条件及免责条款 | R:- | A:- | S:-
 Package.swift[FV7T]: F:发布只含Swift原生微信源码的SPM产品并链接外部SDK框架 | R:code:iosApp/Sources/GycWechatNative/WechatClient.swift | A:GycWechatNative | S:宿主通过Pod或官方XCFramework提供WechatOpenSDK，本包无binaryTarget及默认Kuikly依赖
-README.md[SI8S]: F:说明微信三端安装、原生接线、回执归属及可选页面载荷状态 | R:code:docs/接入指南.md,code:docs/功能与平台差异.md | A:1.1.5安装坐标 | S:正式接入须同时核对实际使用的原生与公共组件版本；旧制品缺字段为 null，页面结果不证明到账。
+README.md[SI8S]: F:说明微信三端安装、API20候选和可信回执接线 | R:code:docs/接入指南.md,code:docs/功能与平台差异.md | A:- | S:HAR1.1.6与Maven及Native1.1.5分别验收；页面结果不证明到账，旧制品缺诊断字段为null
 VALIDATION.md[SQ3M]: F:保留2026年9月实际源码、SDK、Session与独立本地产物消费记录 | R:- | A:- | S:历史回归不代算当前设备或远程版本验收
 build.gradle.kts[FV6T]: F:统一 Maven 分组、版本、staging 与 Apache 许可配置 | R:code:gradle/libs.versions.toml | A:GROUP,VERSION | S:默认源码版本为 1.1.5，受控发布通过 VERSION 指定不可变版本。
 gradle.properties[FV3T]: F:配置AndroidX、Gradle堆、单worker与禁用目标兼容策略 | R:- | A:- | S:-
@@ -23,9 +23,9 @@ settings.gradle.kts[FV6T]: F:统一插件和依赖仓库并包含wechat-core与w
 0.1.4远程发布验收.md[SV3T]: F:保存0.1.4精确来源、公开Maven及HAR下载消费历史证据 | R:- | A:- | S:当时OHPM接受审核但Registry版本NOTFOUND
 0.1.5远程发布验收.md[SV3M]: F:保存Android Main边界修复及0.1.5不可变发布与远程消费证据 | R:- | A:- | S:SDK受理、回执和到账证据分别判断
 native-0.1.4发布验收.md[SV3M]: F:保留Swift OAuth空白code修复的原生Tag与真实SDK消费验收 | R:- | A:- | S:native标签不生成新Maven坐标，其他渠道沿用原件
-功能与平台差异.md[SI9S]: F:说明三端微信能力、可信回执、当前轮归属和页面解析诊断 | R:code:wechat-core/src/commonMain/kotlin/io/github/gycrosskit/wechat/WechatClient.kt,code:wechat-core/src/commonMain/kotlin/io/github/gycrosskit/wechat/WechatSession.kt | A:- | S:图片与网页共享分享轮；iOS微信2.1.0无转账transaction，诊断解析状态不改变UNATTRIBUTED或业务pageResult。UNKNOWN不发送未知正文，取消撤销未交付OAuth回执。
+功能与平台差异.md[SI9S]: F:说明微信三端能力、当前轮归属和页面解析诊断 | R:code:wechat-core/src/commonMain/kotlin/io/github/gycrosskit/wechat/WechatClient.kt,code:wechat-core/src/commonMain/kotlin/io/github/gycrosskit/wechat/WechatSession.kt | A:- | S:图片与网页共享分享轮；iOS微信2.1.0无转账transaction，解析诊断不改变UNATTRIBUTED或业务结果；Harmony兼容API20不等于设备验收
 完整源码审查.md[SQ4M]: F:列出历史微信自有生产实现审查、公开调用链与原生发布准备证据 | R:- | A:- | S:只证明原记录版本和范围，设备SDK回跳独立验收
-开发与验证.md[SQ7S]: F:提供微信源码构建、解析状态定测及独立消费入口与证据边界 | R:code:tests/wechat.cjs,code:tests/swift-callback.py,code:wechat-core/src/jvmTest/kotlin/io/github/gycrosskit/wechat/kuikly/WechatModuleCancelTest.kt | A:- | S:本轮JVM十二项及Swift/ArkTS替身验证不等于SDK编译；Android新增原生用例尚未执行，公开消费和真实微信回跳另验。
+开发与验证.md[SQ7S]: F:提供微信源码回归、Harmony候选和独立消费验证入口 | R:code:tests/wechat.cjs,code:tests/swift-callback.py,code:wechat-core/src/jvmTest/kotlin/io/github/gycrosskit/wechat/kuikly/WechatModuleCancelTest.kt | A:- | S:HAR1.1.6目标API22、最低兼容API20；Maven及Native保留1.1.5，替身、SDK编译、Registry消费和真实微信回跳分别留证
 指定联系人分享对齐.md[SI6T]: F:记录iOS官方SDK指定联系人图片分享字段与两方openId合同 | R:code:iosApp/Sources/GycWechatNative/WechatClient.swift | A:shareImage指定联系人 | S:仅Session场景且需可信双方ID；ID不写日志或pending，仍沿iOS单笔候选归属限制
 接入指南.md[SI8M]: F:说明原生与 Kuikly 接线、回跳、可信请求及可选回执分类 | R:code:wechat-kuikly/src/commonMain/kotlin/io/github/gycrosskit/wechat/kuikly/WechatModule.kt | A:transferDiagnostics,pagePayloadState,native-1.1.5 | S:attach 前启用诊断；分类仅来自回执白名单，缺字段或未来值保留 null。iOS 回执仍未归属，Swift Package 宿主须链接官方 SDK。
 远程闭合验收.md[SV3T]: F:保存0.1.3真实Maven、Git Pod、SPM和HAR远程消费历史证据 | R:- | A:- | S:flush失败阻止SDK发送，外部Want不能生成可信pending
@@ -51,7 +51,7 @@ WechatSession.swift[DI9S]: F:管理授权分享转账独立当前轮、可信OAu
 app.json5[FV3T]: F:声明微信HAR工程应用身份和历史应用版本 | R:- | A:- | S:应用版本与OHPM版本分别管理
 
 ===/Users/guoyang/.codex/worktrees/aoci-wechat/wechat/ohos/===
-build-profile.json5[FV5T]: F:绑定WechatNative模块与HarmonyOS API22产品目标 | R:code:ohos/wechat-native/build-profile.json5 | A:default产品 | S:target和compatible均6.0.2(22)
+build-profile.json5[FV5T]: F:绑定WechatNative与最低API20的Harmony产品 | R:code:ohos/wechat-native/build-profile.json5 | A:default产品 | S:target为6.0.2(22)，compatible为6.0.0(20)
 hvigorfile.ts[FV3T]: F:注册根工程Hvigor appTasks | R:- | A:- | S:-
 oh-package.json5[FV3T]: F:声明Hvigor26根工程依赖容器 | R:- | A:- | S:-
 
@@ -59,13 +59,13 @@ oh-package.json5[FV3T]: F:声明Hvigor26根工程依赖容器 | R:- | A:- | S:-
 hvigor-config.json5[FV3T]: F:固定Hvigor26模型及默认运行配置 | R:- | A:- | S:-
 
 ===/Users/guoyang/.codex/worktrees/aoci-wechat/wechat/ohos/wechat-native/===
-CHANGELOG.md[SV3T]: F:记录鸿蒙 HAR 内各版本变更 | R:- | A:1.1.5 | S:包内版本标题必须与 manifest 一致，载荷分类继续沿用原有 transaction 校验。
+CHANGELOG.md[SV3T]: F:记录微信HAR版本及最低系统配置变化 | R:- | A:- | S:包内版本标题须匹配manifest
 Index.ets[LI6T]: F:导出微信client、回执、页面解析诊断、可信存储和Kuikly Module | R:code:ohos/wechat-native/src/main/ets/WechatClient.ets,code:ohos/wechat-native/src/main/ets/WechatModule.ets | A:WechatClient,WechatReceipt,WechatTransferDiagnostic,WechatTransferPagePayloadState,WechatModule | S:-
 LICENSE[SS2M]: F:携带HAR分发所需Apache2许可文本 | R:- | A:- | S:-
-README.md[SI6T]: F:说明微信 HAR 1.1.5 安装、共享客户端、Want 接线和诊断 | R:code:ohos/wechat-native/src/main/ets/WechatClient.ets | A:WechatClient.configure | S:可在回放 Want 前注册诊断；跨桥不送 SDK 错误文本，图片资源保留至可信回执。
+README.md[SI6T]: F:说明微信HAR1.1.6安装、API20要求和唯一client接线 | R:code:ohos/wechat-native/src/main/ets/WechatClient.ets | A:WechatClient.configure | S:操作前刷新当前Ability context；图片资源保留至可信回执，requested不证明业务成功或到账
 build-profile.json5[FV4T]: F:配置WechatNative Stage模式HarmonyOS目标 | R:- | A:default目标 | S:-
 hvigorfile.ts[FV3T]: F:注册微信HAR模块构建任务 | R:- | A:- | S:-
-oh-package.json5[FV7T]: F:声明微信 HAR 1.1.5、公共入口和 SDK、Renderer 依赖 | R:code:ohos/wechat-native/Index.ets | A:@gycrosskit/wechat-native@1.1.5 | S:微信 SDK 固定 1.0.23，Renderer 固定 2.29.1。包版本与 Registry 可安装性分别验证。
+oh-package.json5[FV7T]: F:声明微信HAR1.1.6的公共入口与厂商依赖 | R:code:ohos/wechat-native/Index.ets | A:@gycrosskit/wechat-native@1.1.6 | S:微信SDK固定1.0.23、Renderer固定2.29.1；包版本声明与Registry可安装性分别验收
 
 ===/Users/guoyang/.codex/worktrees/aoci-wechat/wechat/ohos/wechat-native/src/main/ets/===
 WechatClient.ets[II9L]: F:管理鸿蒙微信请求、可信Want回执及页面结果解析诊断 | R:code:ohos/wechat-native/src/main/ets/WechatPreferencesRequestStore.ets | A:WechatClient,WechatReceipt,WechatTransferDiagnostic,WechatTransferPagePayloadState | S:transaction、kind与OAuth state仍决定业务归属；解析状态区分无字段、对象解码失败及未知值，不把原始extMsg加入诊断。诊断固定捕获原监听代次，首次配置可先安装再回放Want。
@@ -132,7 +132,7 @@ KuiklyProbe.kt[TI5T]: F:编译探测公共回执归属、Base64提交和可选�
 app.json5[FV3T]: F:声明独立HAR消费者应用身份与历史版本 | R:- | A:- | S:-
 
 ===/Users/guoyang/.codex/worktrees/aoci-wechat/wechat/verification/ohos/===
-build-profile.json5[FV4T]: F:绑定Consumer HAR模块与HarmonyOS API22产品目标 | R:- | A:default产品 | S:-
+build-profile.json5[FV4T]: F:绑定Consumer HAR与最低API20的Harmony产品 | R:- | A:default产品 | S:target仍为API22
 hvigorfile.ts[FV3T]: F:注册独立HAR消费者根appTasks | R:- | A:- | S:-
 oh-package.json5[FV3T]: F:声明独立HAR消费者根依赖容器 | R:- | A:- | S:-
 
@@ -140,7 +140,7 @@ oh-package.json5[FV3T]: F:声明独立HAR消费者根依赖容器 | R:- | A:- | 
 Index.ets[TI5T]: F:编译验证HAR配置、可信存储、取消和页面解析状态公开API | R:code:ohos/wechat-native/Index.ets | A:probe,WechatModule,transferDiagnosticPayloadProbe | S:只编译，不发起SDK授权或业务恢复。
 build-profile.json5[FV3T]: F:配置独立HAR消费者Stage模式目标 | R:- | A:default目标 | S:-
 hvigorfile.ts[FV3T]: F:注册独立消费者HAR构建任务 | R:- | A:- | S:-
-oh-package.json5[FV5T]: F:为独立HAR消费者固定微信包精确版本 | R:- | A:wechat-consumer | S:当前依赖1.1.2，候选1.1.3需实际消费时明确切换并留证
+oh-package.json5[FV5T]: F:将独立微信HAR消费者绑定精确候选1.1.6 | R:code:verification/ohos/consumer/Index.ets | A:wechat-consumer | S:Registry可安装后才执行真实远程消费，版本声明不代表验证通过
 
 ===/Users/guoyang/.codex/worktrees/aoci-wechat/wechat/verification/ohos/consumer/src/main/===
 module.json5[FV3T]: F:声明Consumer HAR类型和设备范围 | R:- | A:Consumer | S:-

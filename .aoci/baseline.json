@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-19T08:49:24Z",
-  "updated_at": "2026-12-07T09:07:03Z",
+  "updated_at": "2026-12-08T02:44:38Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -23,9 +23,9 @@
     },
     "CHANGELOG.md": {
       "role": "index",
-      "sha256": "e0d5fbde90a86aa9607803545bead95b6bea941825b97331d324e61d03fdf893",
-      "size": 5623,
-      "normalized_sha256": "e0d5fbde90a86aa9607803545bead95b6bea941825b97331d324e61d03fdf893"
+      "sha256": "214e4cfa35ce08db864600c1faf1b56f89b05b5e7c83af82530fe399d7f2fa51",
+      "size": 5996,
+      "normalized_sha256": "214e4cfa35ce08db864600c1faf1b56f89b05b5e7c83af82530fe399d7f2fa51"
     },
     "GycWechatNative.podspec": {
       "role": "index",
@@ -47,9 +47,9 @@
     },
     "README.md": {
       "role": "index",
-      "sha256": "dbea5cd6ead5f03b00d40690b53488dca0b409be48a43796160497cc4e63b0ff",
-      "size": 15687,
-      "normalized_sha256": "dbea5cd6ead5f03b00d40690b53488dca0b409be48a43796160497cc4e63b0ff"
+      "sha256": "741edac961ce6ef3d4442bd2ca85dddd2ab2bdb25298f57256cc0f1901bad816",
+      "size": 16128,
+      "normalized_sha256": "741edac961ce6ef3d4442bd2ca85dddd2ab2bdb25298f57256cc0f1901bad816"
     },
     "VALIDATION.md": {
       "role": "index",
@@ -59,9 +59,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "65251a3539f40d8f1c421086f9a6f44d792784e34dc65930d95f3de46b5cabca",
-      "size": 32952,
-      "normalized_sha256": "65251a3539f40d8f1c421086f9a6f44d792784e34dc65930d95f3de46b5cabca"
+      "sha256": "06e0bb1274bd6747ade3f97f533ffbb1e0e16bea337606639a8df50f6c7625d6",
+      "size": 32760,
+      "normalized_sha256": "06e0bb1274bd6747ade3f97f533ffbb1e0e16bea337606639a8df50f6c7625d6"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -101,9 +101,9 @@
     },
     "docs/功能与平台差异.md": {
       "role": "index",
-      "sha256": "27cd2e54606063cd7b8d398fe071efdcf6c1f9c537ca512e3efc815bdb21e477",
-      "size": 25303,
-      "normalized_sha256": "27cd2e54606063cd7b8d398fe071efdcf6c1f9c537ca512e3efc815bdb21e477"
+      "sha256": "e20387c308c1584a884489dfbef71d71a4a69e99d800c633c9594666c6cee1c5",
+      "size": 25321,
+      "normalized_sha256": "e20387c308c1584a884489dfbef71d71a4a69e99d800c633c9594666c6cee1c5"
     },
     "docs/完整源码审查.md": {
       "role": "index",
@@ -113,9 +113,9 @@
     },
     "docs/开发与验证.md": {
       "role": "index",
-      "sha256": "c2e83940e358b9bc14867b0c7c7fa71a1ff028ce44ef48f31ebf7b0b3865b595",
-      "size": 16732,
-      "normalized_sha256": "c2e83940e358b9bc14867b0c7c7fa71a1ff028ce44ef48f31ebf7b0b3865b595"
+      "sha256": "5c5db0b660273c2731e0f61045e331d0d467a7bb65afb25a570b3fedb8609101",
+      "size": 17172,
+      "normalized_sha256": "5c5db0b660273c2731e0f61045e331d0d467a7bb65afb25a570b3fedb8609101"
     },
     "docs/指定联系人分享对齐.md": {
       "role": "index",
@@ -220,9 +220,9 @@
     },
     "ohos/build-profile.json5": {
       "role": "index",
-      "sha256": "17fdcb4b8916a511fe388e24ea3bab0b958da976fc6cb1f83e3c693b987cf77d",
+      "sha256": "3a866942a3e295e8e62aadc0e5d4cdfcd04f42bfdfcda53368c867afdf09a078",
       "size": 338,
-      "normalized_sha256": "17fdcb4b8916a511fe388e24ea3bab0b958da976fc6cb1f83e3c693b987cf77d"
+      "normalized_sha256": "3a866942a3e295e8e62aadc0e5d4cdfcd04f42bfdfcda53368c867afdf09a078"
     },
     "ohos/hvigor/hvigor-config.json5": {
       "role": "index",
@@ -244,9 +244,9 @@
     },
     "ohos/wechat-native/CHANGELOG.md": {
       "role": "index",
-      "sha256": "352321bf5ad17c30a9cdda5a83e0fd874bbfaaf60099eec0cb2f1af5540f7291",
-      "size": 3984,
-      "normalized_sha256": "352321bf5ad17c30a9cdda5a83e0fd874bbfaaf60099eec0cb2f1af5540f7291"
+      "sha256": "91f476ee5dbf725bf29ed96f29dfb5c35d79a67a24f52b5a95f702663e09b4e6",
+      "size": 4353,
+      "normalized_sha256": "91f476ee5dbf725bf29ed96f29dfb5c35d79a67a24f52b5a95f702663e09b4e6"
     },
     "ohos/wechat-native/Index.ets": {
       "role": "index",
@@ -262,9 +262,9 @@
     },
     "ohos/wechat-native/README.md": {
       "role": "index",
-      "sha256": "9232e614ad313deee274dbe8319f9dc7d0d88f12a90a6195a158a5dda932a1cc",
-      "size": 3125,
-      "normalized_sha256": "9232e614ad313deee274dbe8319f9dc7d0d88f12a90a6195a158a5dda932a1cc"
+      "sha256": "eff2e08c08b4888ce4f4de3a0fb5cd15555d9bfd76242caa7e86481e32f7f6f2",
+      "size": 3177,
+      "normalized_sha256": "eff2e08c08b4888ce4f4de3a0fb5cd15555d9bfd76242caa7e86481e32f7f6f2"
     },
     "ohos/wechat-native/build-profile.json5": {
       "role": "index",
@@ -280,9 +280,9 @@
     },
     "ohos/wechat-native/oh-package.json5": {
       "role": "index",
-      "sha256": "83e42a53f4208941dc6ec7fac01adfab3f97dec1da1fdc6f231345a7a8a07231",
+      "sha256": "505ea787fc7e9fce2a8133b3f54739d143cfa22d605efc7fa5cc511b766c342c",
       "size": 445,
-      "normalized_sha256": "83e42a53f4208941dc6ec7fac01adfab3f97dec1da1fdc6f231345a7a8a07231"
+      "normalized_sha256": "505ea787fc7e9fce2a8133b3f54739d143cfa22d605efc7fa5cc511b766c342c"
     },
     "ohos/wechat-native/src/main/ets/WechatClient.ets": {
       "role": "index",
@@ -514,9 +514,9 @@
     },
     "verification/ohos/build-profile.json5": {
       "role": "index",
-      "sha256": "91aa41ee347f7b45a87aa82f07fda41dab8981928323ee85ac69e6388cf88e4a",
+      "sha256": "fdeff58dbb6abd1afd01f57609670474b102298c6143b74eec8692f1ddb5ffca",
       "size": 329,
-      "normalized_sha256": "91aa41ee347f7b45a87aa82f07fda41dab8981928323ee85ac69e6388cf88e4a"
+      "normalized_sha256": "fdeff58dbb6abd1afd01f57609670474b102298c6143b74eec8692f1ddb5ffca"
     },
     "verification/ohos/consumer/Index.ets": {
       "role": "index",
@@ -538,9 +538,9 @@
     },
     "verification/ohos/consumer/oh-package.json5": {
       "role": "index",
-      "sha256": "89c9908d9a1ed25881f3a7692f4f7a706327ff6a3f59663de16bd65aff7b1246",
-      "size": 117,
-      "normalized_sha256": "89c9908d9a1ed25881f3a7692f4f7a706327ff6a3f59663de16bd65aff7b1246"
+      "sha256": "adace955fc81487b8ec261d8f3a9011211b17314646b3b476752c9be1482f6e2",
+      "size": 143,
+      "normalized_sha256": "adace955fc81487b8ec261d8f3a9011211b17314646b3b476752c9be1482f6e2"
     },
     "verification/ohos/consumer/src/main/module.json5": {
       "role": "index",
