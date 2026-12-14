@@ -20,7 +20,9 @@ public final class WechatModule: KRBaseModule {
     private var receivedBeforeSubmission = Set<String>()
     private var cancelling = Set<String>()
     private var listener: KuiklyRenderCallback?
+    #if !GYC_WECHAT_LOGIN_SHARE_ONLY
     private var diagnosticToken: UUID?
+    #endif
     private var bufferedAuthorization: WechatReceipt?
     private var queuedReceipts: [String: UUID] = [:]
     private var activationObserver: NSObjectProtocol?
@@ -50,22 +52,31 @@ public final class WechatModule: KRBaseModule {
               let args = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { deliver(["status": "invalid_content"], callback: callback); return }
         guard let client = nativeClient() else { if active { deliver(["status": "unsupported"], callback: callback) }; return }
         if method == "listen" {
+            #if !GYC_WECHAT_LOGIN_SHARE_ONLY
             let diagnostics = (args["transferDiagnostics"] as? NSNumber).map {
                 CFGetTypeID($0) == CFBooleanGetTypeID() && $0.boolValue
             } ?? false
+            #endif
             let restored = (args["restoredRequestId"] as? String).flatMap { client.canResume(requestID: $0) ? $0 : nil }
             let register = withState { () -> Bool in
                 guard !invalidated, !released else { return false }
                 listener = callback
+                #if !GYC_WECHAT_LOGIN_SHARE_ONLY
                 diagnosticToken = diagnostics && callback != nil ? UUID() : nil
+                #endif
                 if let restored { ids.insert(restored) }
                 return registration == nil
             }
             if register {
-                let token = client.addModuleListener(owns: { [ownership] in ownership.ids.contains($0) },
-                    onSubmitted: { [weak self] in self?.submitted($0, status: $1) },
-                    onReceipt: { [weak self] in self?.receipt($0) },
+                let owns: (String) -> Bool = { [ownership] in ownership.ids.contains($0) }
+                let submitted: (String, String) -> Void = { [weak self] in self?.submitted($0, status: $1) }
+                let receipt: (WechatReceipt) -> Void = { [weak self] in self?.receipt($0) }
+                #if GYC_WECHAT_LOGIN_SHARE_ONLY
+                let token = client.addModuleListener(owns: owns, onSubmitted: submitted, onReceipt: receipt)
+                #else
+                let token = client.addModuleListener(owns: owns, onSubmitted: submitted, onReceipt: receipt,
                     transferDiagnosticSink: { [weak self] in self?.transferDiagnosticSink() })
+                #endif
                 let retained = withState { () -> Bool in
                     guard !invalidated, !released else { return false }
                     registration = token
@@ -106,7 +117,12 @@ public final class WechatModule: KRBaseModule {
             return
         }
         guard !client.hasModuleOwner(requestID: id), withState({ queuedReceipts[id] == nil }) else { deliver(["status": "busy"], callback: callback); return }
-        guard ["authorize", "image", "webpage", "transfer"].contains(method) else { deliver(["status": "unsupported"], callback: callback); return }
+        #if GYC_WECHAT_LOGIN_SHARE_ONLY
+        let methods = ["authorize", "image", "webpage"]
+        #else
+        let methods = ["authorize", "image", "webpage", "transfer"]
+        #endif
+        guard methods.contains(method) else { deliver(["status": "unsupported"], callback: callback); return }
         let awaitsReceipt = method != "image" && (method != "webpage" || client.canCorrelateShareReceipt)
         let retained = withState { () -> Bool in
             guard !invalidated, !released else { return false }
@@ -114,11 +130,13 @@ public final class WechatModule: KRBaseModule {
         }
         guard retained, active else { return }
         if method == "authorize" { client.authorize(requestID: id); return }
+        #if !GYC_WECHAT_LOGIN_SHARE_ONLY
         if method == "transfer" {
             guard let merchant = args["merchantId"] as? String, let app = args["appId"] as? String, let package = args["packageValue"] as? String else { submitted(id, status: "invalid_content"); return }
             client.openMerchantTransfer(requestID: id, merchantID: merchant, appID: app, packageValue: package)
             return
         }
+        #endif
         guard let sceneValue = args["scene"] as? String, ["session", "timeline"].contains(sceneValue),
               let encoded = args[method == "image" ? "data" : "thumbnail"] as? String,
               encoded.utf8.count <= 34_952_536, let bytes = Data(base64Encoded: encoded), !bytes.isEmpty, bytes.count <= 25 * 1024 * 1024 else { submitted(id, status: "invalid_content"); return }
@@ -175,12 +193,24 @@ public final class WechatModule: KRBaseModule {
             return (id, listener, token)
         }
         guard let delivery else { return }
-        var result: [String: Any] = ["kind": value.kind == .authorization ? "authorization" : value.kind == .share ? "share" : "merchant_transfer",
+        let kind: String
+        switch value.kind {
+        case .authorization: kind = "authorization"
+        case .share: kind = "share"
+        #if !GYC_WECHAT_LOGIN_SHARE_ONLY
+        case .merchantTransfer: kind = "merchant_transfer"
+        #endif
+        }
+        var result: [String: Any] = ["kind": kind,
             "errorCode": value.errorCode, "attribution": value.attribution == .verified ? "VERIFIED" : value.attribution == .singlePending ? "SINGLE_PENDING" : "UNATTRIBUTED"]
         result["requestId"] = value.requestID; result["candidateRequestId"] = value.candidateRequestID
-        result["authorizationCode"] = value.authorizationCode; result["pageResult"] = value.pageResult
+        result["authorizationCode"] = value.authorizationCode
+        #if !GYC_WECHAT_LOGIN_SHARE_ONLY
+        result["pageResult"] = value.pageResult
+        #endif
         if active { deliver(result, callback: delivery.callback, receiptDelivery: (delivery.id, delivery.token)) }
     }
+    #if !GYC_WECHAT_LOGIN_SHARE_ONLY
     private func transferDiagnosticSink() -> WechatTransferDiagnosticSink? {
         guard hr_rootView != nil else { return nil }
         let token = withState { () -> UUID? in
@@ -207,6 +237,7 @@ public final class WechatModule: KRBaseModule {
             self.deliver(result, callback: callback, diagnosticToken: token)
         }
     }
+    #endif
     private func flushAuthorization() {
         guard UIApplication.shared.applicationState == .active else { return }
         let pending = withState { () -> (WechatReceipt?, NSObjectProtocol?) in
@@ -221,7 +252,9 @@ public final class WechatModule: KRBaseModule {
                          diagnosticToken: UUID? = nil) {
         KuiklyRenderThreadManager.performOnContextQueue { [weak self] in
             guard let self, self.active, self.hr_rootView != nil else { return }
+            #if !GYC_WECHAT_LOGIN_SHARE_ONLY
             if let diagnosticToken, !self.withState({ self.diagnosticToken == diagnosticToken }) { return }
+            #endif
             if let receiptDelivery {
                 let retained = self.withState { () -> Bool in
                     guard !self.invalidated, !self.released, self.queuedReceipts[receiptDelivery.id] == receiptDelivery.token else { return false }
@@ -249,7 +282,10 @@ public final class WechatModule: KRBaseModule {
         released = true
         let resources = (client, registration, ownership, activationObserver)
         activationObserver = nil; bufferedAuthorization = nil; queuedReceipts.removeAll()
-        client = nil; registration = nil; listener = nil; diagnosticToken = nil
+        client = nil; registration = nil; listener = nil
+        #if !GYC_WECHAT_LOGIN_SHARE_ONLY
+        diagnosticToken = nil
+        #endif
         submissions.removeAll(); receivedBeforeSubmission.removeAll(); cancelling.removeAll()
         return resources
     }

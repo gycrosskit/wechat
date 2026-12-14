@@ -21,7 +21,12 @@ public protocol WechatAuthorizationStore {
 // SDK 无分享 transaction；单笔候选只能帮助投递，不能证明回执归属。
 final class WechatSession {
     enum ShareMode { case submissionOnly, tracked }
-    private enum Kind { case authorization, share, merchantTransfer }
+    private enum Kind {
+        case authorization, share
+        #if !GYC_WECHAT_LOGIN_SHARE_ONLY
+        case merchantTransfer
+        #endif
+    }
     private struct Current {
         let id: String
         var state: String? = nil
@@ -52,8 +57,13 @@ final class WechatSession {
     }
     func begin(_ id: String, state: String? = nil, sharing: ShareMode? = nil, onReplaced: ((String) -> Void)? = nil) -> String? {
         guard !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, id.utf16.count <= 128, !usedIDs.contains(id) else { return "invalid_content" }
-        usedIDs.insert(id)
+        #if GYC_WECHAT_LOGIN_SHARE_ONLY
+        guard state != nil || sharing != nil else { return "unsupported" }
+        let kind: Kind = state != nil ? .authorization : .share
+        #else
         let kind: Kind = state != nil ? .authorization : sharing != nil ? .share : .merchantTransfer
+        #endif
+        usedIDs.insert(id)
         if let state {
             guard !restorationFailed else { return "failed" }
             let request = WechatPendingAuthorization(requestID: id, state: state)
@@ -75,7 +85,13 @@ final class WechatSession {
             do { try store?.save(nil) } catch { return false }
         }
         if kind == .share, accepted, pending.sharing == .submissionOnly { shareAttributionUncertain = true }
-        if !accepted || kind == .merchantTransfer || kind == .share && (pending.sharing == .submissionOnly || shareAttributionUncertain) {
+        #if !GYC_WECHAT_LOGIN_SHARE_ONLY
+        if kind == .merchantTransfer {
+            current.removeValue(forKey: kind)
+            return true
+        }
+        #endif
+        if !accepted || kind == .share && (pending.sharing == .submissionOnly || shareAttributionUncertain) {
             current.removeValue(forKey: kind)
         } else {
             current[kind]?.submitting = false
