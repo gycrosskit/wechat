@@ -1,5 +1,11 @@
 # GY CrossKit Wechat
 
+## iOS 登录分享专用 Maven 版本
+
+`wechat-kuikly:1.1.6-login-share` 传递依赖同版 `wechat-core`。只在 iOS 源集选择这组版本，配合
+`GycWechatNative/KuiklyLoginShare`（`native-1.1.6`）。保留微信登录、图片分享、网页分享和取消能力。
+普通版本保留原完整 API。详见[接入指南](docs/接入指南.md#ios-登录分享专用版本)。
+
 ## iOS Git Pod 1.1.6 候选
 
 iOS Git Pod `native-1.1.6` 新增仅登录和分享的 `NativeLoginShare`、`KuiklyLoginShare`，详见[接入指南](docs/接入指南.md)。

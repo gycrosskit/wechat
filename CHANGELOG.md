@@ -1,5 +1,9 @@
 # 更新记录
 
+## Maven 1.1.6-login-share
+
+- iOS KMP 为登录和分享提供独立版本，与原生 `native-1.1.6` 登录分享变体配套。Android、鸿蒙和普通数字版本沿用完整接口。
+
 ## iOS Git Pod 1.1.6
 
 - iOS Git Pod 新增 `NativeLoginShare` 和 `KuiklyLoginShare`。两个变体保留完整版微信 OpenSDK 2.1.0、授权、分享和系统回跳，编译时排除组件的商家转账入口、回执和诊断。
