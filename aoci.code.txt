@@ -4,13 +4,13 @@
 .gitattributes[FV4T]: F:统一文本LF检出以保持AOCI原始字节摘要一致 | R:- | A:- | S:二进制保持原字节
 .gitignore[FV4T]: F:排除构建缓存、本机配置、验证产物与CI下发脚本 | R:- | A:- | S:-
 AGENTS.md[SQ8L]: F:约束微信可信pending与回执归属并定义AOCI认知读取维护合同 | R:code:wechat-core/src/commonMain/kotlin/io/github/gycrosskit/wechat/WechatSession.kt | A:- | S:存储失败必须阻止提交或消费，外部回跳不能重建可信资格；REQUESTED和转账页success不证明业务完成或到账
-CHANGELOG.md[SV4T]: F:按渠道列出微信组件变更和 iOS Git Pod 1.1.6 新增的登录分享变体 | R:code:GycWechatNative.podspec | A:- | S:HAR 1.1.6 的 API 20 调整与同号 iOS 版本分别交付
+CHANGELOG.md[SV4T]: F:按渠道记录微信组件及新增 iOS KMP 登录分享版变更 | R:code:build.gradle.kts | A:- | S:Maven 与 Git Pod 独立发版
 GycWechatNative.podspec[FV7T]: F:定义微信 iOS 1.1.6 的原生与 Kuikly 完整和登录分享子规格 | R:code:iosApp/Sources/GycWechatNative/WechatClient.swift,code:iosApp/Sources/GycWechatKuikly/WechatModule.swift | A:Native,Kuikly,NativeLoginShare,KuiklyLoginShare | S:默认 Native。登录分享组仍链接微信 2.1.0，编译条件 GYC_WECHAT_LOGIN_SHARE_ONLY 同时作用于 Pod 和消费 Target
 LICENSE[SS2M]: F:规定Apache2许可、分发条件及免责条款 | R:- | A:- | S:-
 Package.swift[FV7T]: F:发布只含Swift原生微信源码的SPM产品并链接外部SDK框架 | R:code:iosApp/Sources/GycWechatNative/WechatClient.swift | A:GycWechatNative | S:宿主通过Pod或官方XCFramework提供WechatOpenSDK，本包无binaryTarget及默认Kuikly依赖
-README.md[SI8S]: F:说明微信各平台依赖、iOS 登录分享变体选型及回跳接线 | R:code:docs/接入指南.md,code:docs/功能与平台差异.md | A:- | S:Git Pod 引入官方 SDK，SPM 由宿主链接。native-1.1.6 只表示 iOS 候选坐标，不能据此推导 Maven 版本或设备验证
+README.md[SI8S]: F:说明各平台依赖、iOS 登录分享变体选型及回跳接线 | R:code:docs/接入指南.md,code:docs/功能与平台差异.md | A:- | S:登录分享版需对应 Pod 与 KMP 坐标配套，SPM 由宿主链接，发布与设备验证独立
 VALIDATION.md[SQ3M]: F:保留2026年9月实际源码、SDK、Session与独立本地产物消费记录 | R:- | A:- | S:历史回归不代算当前设备或远程版本验收
-build.gradle.kts[FV6T]: F:统一 Maven 分组、版本、staging 与 Apache 许可配置 | R:code:gradle/libs.versions.toml | A:GROUP,VERSION | S:默认源码版本为 1.1.5，受控发布通过 VERSION 指定不可变版本。
+build.gradle.kts[FV6T]: F:统一 Maven 分组、版本、staging 与 Apache 许可配置 | R:code:gradle/libs.versions.toml | A:GROUP,VERSION | S:默认 1.1.6-login-share，数字版本选择完整 iOS API
 gradle.properties[FV3T]: F:配置AndroidX、Gradle堆、单worker与禁用目标兼容策略 | R:- | A:- | S:-
 gradlew[XV3M]: F:在Unix解析Java与wrapper路径并透传Gradle参数 | R:code:gradle/wrapper/gradle-wrapper.properties | A:命令行参数 | S:-
 gradlew.bat[XV3T]: F:在Windows查找Java并启动Gradle wrapper | R:code:gradle/wrapper/gradle-wrapper.properties | A:命令行参数 | S:-
@@ -27,7 +27,7 @@ native-0.1.4发布验收.md[SV3M]: F:保留Swift OAuth空白code修复的原生T
 完整源码审查.md[SQ4M]: F:列出历史微信自有生产实现审查、公开调用链与原生发布准备证据 | R:- | A:- | S:只证明原记录版本和范围，设备SDK回跳独立验收
 开发与验证.md[SQ7S]: F:提供微信源码回归、Harmony候选和独立消费验证入口 | R:code:tests/wechat.cjs,code:tests/swift-callback.py,code:wechat-core/src/jvmTest/kotlin/io/github/gycrosskit/wechat/kuikly/WechatModuleCancelTest.kt | A:- | S:HAR1.1.6目标API22、最低兼容API20；Maven及Native保留1.1.5，替身、SDK编译、Registry消费和真实微信回跳分别留证
 指定联系人分享对齐.md[SI6T]: F:记录iOS官方SDK指定联系人图片分享字段与两方openId合同 | R:code:iosApp/Sources/GycWechatNative/WechatClient.swift | A:shareImage指定联系人 | S:仅Session场景且需可信双方ID；ID不写日志或pending，仍沿iOS单笔候选归属限制
-接入指南.md[SI8M]: F:指导宿主选择微信 Pod 变体并接入原生与 Kuikly 回执 | R:code:GycWechatNative.podspec,code:iosApp/Sources/GycWechatKuikly/WechatModule.swift | A:GYC_WECHAT_LOGIN_SHARE_ONLY,transferDiagnostics,pagePayloadState | S:每个 Target 仅选一组。KuiklyLoginShare 包含 NativeLoginShare 并保留微信 SDK 和系统回跳。完整组诊断须在 attach 前启用，不能据此推定到账
+接入指南.md[SI8M]: F:指导宿主选择微信 Pod 与 KMP 变体并接入原生和 Kuikly 回执 | R:code:GycWechatNative.podspec,code:wechat-kuikly/build.gradle.kts | A:GYC_WECHAT_LOGIN_SHARE_ONLY,transferDiagnostics,pagePayloadState | S:同一 Target 互斥。KuiklyLoginShare 保留官方 SDK，匹配登录分享 Maven 版本。诊断须在 attach 前启用且不代表到账
 远程闭合验收.md[SV3T]: F:保存0.1.3真实Maven、Git Pod、SPM和HAR远程消费历史证据 | R:- | A:- | S:flush失败阻止SDK发送，外部Want不能生成可信pending
 
 ===/Users/guoyang/.codex/worktrees/aoci-wechat/wechat/gradle/===
@@ -85,10 +85,11 @@ ci-java.security[FV3T]: F:设置CI正向DNS缓存十分钟并禁用负缓存 | R
 ci-repositories.gradle[FV6T]: F:配置源码编译缓存及行为测试真实执行和厂商仓库版本过滤 | R:- | A:GYC_CI_BUILD_CACHE | S:测试禁缓存和up-to-date跳过，Eazytec仅供厂商适配版本
 jitpack-metadata.py[XV7T]: F:预校验全体metadata后裁剪不安全classifier及空资源变体 | R:- | A:normalize,staging路径 | S:非空资源禁止裁剪，验证全体后才写避免半改仓库
 package-har.sh[OV7T]: F:在受管CLT运行ArkTS回归、真实HAR构建及冻结包内验证与摘要 | R:code:scripts/check-har.py,code:tests/wechat.cjs,code:tests/preferences-store.cjs | A:HARMONY_CLT_HOME | S:拒绝已有release-candidate，唯一HAR冻结后prepublish并记录源码SHA，不触发正式上传
-package-maven.sh[OV7T]: F:发布当前版本到全新staging并核验metadata后冻结Maven候选和来源摘要 | R:code:scripts/check-maven.py,code:scripts/jitpack-metadata.py,code:release-pack.py | A:VERSION | S:拒绝已有同版staging与release-candidate，冻结记录包括源码SHA与版本
+package-maven.sh[OV7T]: F:在全新 staging 核验 Maven 元数据和登录分享变体后冻结归档 | R:code:scripts/check-maven.py,code:scripts/check-ios-login-share.py,code:release-pack.py | A:VERSION | S:拒绝重复版本并记录源码 SHA
 test-check-maven.py[TQ6T]: F:以真实文件验证Maven实物门禁拒绝坏变体摘要、许可和清单 | R:code:scripts/check-maven.py | A:PublicationGate | S:消费者编译不能替代完整publication校验
 test-jitpack-metadata.py[TQ5T]: F:以真实metadata与ZIP检查资源裁剪、引用和失败原子性 | R:code:scripts/jitpack-metadata.py | A:PublicationContracts | S:-
 verify-release.sh[OV7T]: F:从不可变远端Tag校验同版归档后按冻结清单审计公开Maven实物 | R:code:jitpack-install.sh,code:scripts/check-public-maven.py | A:VERSION | S:预期publication来自已冻结归档，不从JitPack自报清单反推；只使用真实Tag来源
+check-ios-login-share.py[XV6T]: F:验证登录分享版两个组件三种 iOS 架构的 KLIB 内容 | R:code:scripts/package-maven.sh | A:- | S:同时确认必要授权分享 API 存在及转账相关痕迹缺失
 
 ===/Users/guoyang/.codex/worktrees/aoci-wechat/wechat/tests/===
 AndroidSdkCheck.java[TQ6T]: F:使用真实微信Android SDK checkArgs验证图片上限和指定联系人字段 | R:- | A:AndroidSdkCheck.main | S:只替换日志，不发送微信请求；需要启用Java断言
@@ -106,7 +107,7 @@ test_cache_contract.py[TQ3T]: F:静态检查源码编译缓存及行为测试禁
 test_release_native_version.py[TQ6T]: F:离线验证Renderer允许范围和精确Native Tag传到Pod/SPM消费者 | R:code:GycWechatNative.podspec,code:verification/swift-consumer/Package.swift | A:ReleaseNativeVersionTest | S:使用命令替身，不构建或解析远程SDK，禁止从Maven版本猜Native标签
 
 ===/Users/guoyang/.codex/worktrees/aoci-wechat/wechat/verification/gradle/===
-build.gradle.kts[FV6T]: F:建立独立多平台Maven消费者并可显式开启Native receiver探针 | R:code:verification/gradle/settings.gradle.kts | A:wechatVersion,verifyNativeModule,kuiklyRenderFrameworkDir | S:默认仅OHOS依赖Kuikly，开启Native接线后共同依赖并链接真实Renderer
+build.gradle.kts[FV6T]: F:按 Maven 版本选择独立多平台消费者探针 | R:code:verification/gradle/settings.gradle.kts | A:wechatVersion,verifyNativeModule,kuiklyRenderFrameworkDir | S:登录分享版仅 iOS 用精简探针，其他平台仍覆盖完整入口
 gradle.properties[FV3T]: F:配置独立消费者AndroidX、Gradle堆与单worker | R:- | A:- | S:-
 settings.gradle.kts[FV5T]: F:限定微信坐标仓库并配置独立消费者插件及SDK源 | R:code:verification/gradle/build.gradle.kts | A:wechatMavenRepo | S:默认JitPack，显式staging验证与公网消费分别留证
 
@@ -167,7 +168,7 @@ verify.py[XQ6T]: F:用可控的 Renderer、UIKit 和客户端边界编译执行�
 main.swift[TI6T]: F:直接运行真实Swift Session验证三类当前轮、日志原子替换和分享候选降级 | R:code:iosApp/Sources/GycWechatNative/WechatSession.swift | A:Swift session检查main | S:无厂商业务调用，覆盖UTF8边界与清除失败重试
 
 ===/Users/guoyang/.codex/worktrees/aoci-wechat/wechat/wechat-core/===
-build.gradle.kts[FV7T]: F:配置微信core多平台变体、真实Android SDK和Session回归 | R:code:gradle/libs.versions.toml | A:wechat-core | S:Android固定OpenSDK 6.8.40和JVM11，独立JVM回归使用薄transport替身
+build.gradle.kts[FV7T]: F:配置微信 core 平台变体、真实 Android SDK 和 Session 回归 | R:code:gradle/libs.versions.toml | A:wechat-core | S:登录分享版隔离 iOS 与完整源码，JVM 和 Android 仍执行原回归
 
 ===/Users/guoyang/.codex/worktrees/aoci-wechat/wechat/wechat-core/src/androidMain/===
 AndroidManifest.xml[FI5T]: F:声明微信包可见性供Android SDK安装检测 | R:- | A:queries com.tencent.mm | S:-
@@ -180,7 +181,7 @@ WechatTransferDiagnostic.kt[LI6T]: F:定义Android转账参数、SDK提交及页
 AndroidWechatClientTest.kt[TI7L]: F:用Robolectric验证Android归属、生命周期、转账诊断和十二类payload | R:code:wechat-core/src/androidMain/kotlin/io/github/gycrosskit/wechat/AndroidWechatClient.kt,code:wechat-core/src/androidMain/kotlin/io/github/gycrosskit/wechat/WechatTransferDiagnostic.kt | A:AndroidWechatClientTest | S:无匹配回执的解析状态不得结束当前转账；receiver只能送受控字段。新增原生测试须真实执行，源存在不代表通过。
 
 ===/Users/guoyang/.codex/worktrees/aoci-wechat/wechat/wechat-core/src/commonMain/kotlin/io/github/gycrosskit/wechat/===
-WechatClient.kt[LI9S]: F:定义微信请求提交、可信回执投影及页面payload状态枚举 | R:- | A:WechatClient,WechatListener,WechatReceipt,WechatRequestStore,WechatTransferPageStatus,WechatTransferPagePayloadState | S:ID实例内不可复用；图片网页共享分享轮。REQUESTED只证明受理、候选不升为VERIFIED；页面解析状态不改变业务结果或证明到账。授权code不得日志或持久化。
+WechatClient.kt[LI9S]: F:定义完整版微信请求、可信回执投影和页面载荷解析合同 | R:code:wechat-core/src/shared/kotlin/io/github/gycrosskit/wechat/WechatTypes.kt | A:WechatClient,WechatListener,WechatReceipt,WechatRequestStore,WechatTransferPageStatus,WechatTransferPagePayloadState | S:ID 实例内不可复用，图片网页共享分享轮。REQUESTED 只证明受理，候选不升为 VERIFIED。授权 code 不得日志或持久化
 WechatSession.kt[DI9T]: F:维护三类当前轮和可信OAuth日志并严格匹配transaction/kind/state后一次消费 | R:code:wechat-core/src/commonMain/kotlin/io/github/gycrosskit/wechat/WechatClient.kt | A:begin,consume,cancel,finishSubmission,isCurrent,current | S:OAuth原子保存成功才替旧轮；其他类型不能覆盖授权日志，清除失败保留pending；兼容旧非OAuth日志，图片只交提交结果且不能消费最终分享回执
 
 ===/Users/guoyang/.codex/worktrees/aoci-wechat/wechat/wechat-core/src/commonTest/kotlin/io/github/gycrosskit/wechat/===
@@ -205,10 +206,25 @@ WechatModuleCancelTest.kt[TI7M]: F:执行生产Module验证取消、Base64、可
 WechatCapabilities.kt[FI4T]: F:声明OHOS支持按SDK证据精确归属转账回执 | R:- | A:supportsMerchantTransferReceiptOwnership=true | S:能力不取决于当前微信安装状态
 
 ===/Users/guoyang/.codex/worktrees/aoci-wechat/wechat/wechat-kuikly/===
-build.gradle.kts[FV6T]: F:配置微信Kuikly多平台调用侧和Android receiver依赖变体 | R:code:wechat-core/build.gradle.kts | A:wechat-kuikly | S:公共传递core与Kuikly，协程实现依赖，Android JVM11
+build.gradle.kts[FV6T]: F:配置 Kuikly 平台依赖并选择 iOS 的独立模块实现 | R:code:wechat-core/build.gradle.kts | A:wechat-kuikly | S:同一平台只编入一组 API，公开传递 core 和 Kuikly
 
 ===/Users/guoyang/.codex/worktrees/aoci-wechat/wechat/wechat-kuikly/src/androidMain/kotlin/io/github/gycrosskit/wechat/kuikly/===
 AndroidWechatModule.kt[II8S]: F:按Renderer请求ID桥接Android提交、回执与可选页面解析诊断 | R:code:wechat-core/src/androidMain/kotlin/io/github/gycrosskit/wechat/AndroidWechatClient.kt | A:AndroidWechatModule,registerWechatModule | S:pagePayloadState仅传enum名称，过滤错误文本与原始payload；排队诊断保留原监听，提交和业务回执独立，销毁先撤资格再Main清理。
 
 ===/Users/guoyang/.codex/worktrees/aoci-wechat/wechat/wechat-kuikly/src/commonMain/kotlin/io/github/gycrosskit/wechat/kuikly/===
-WechatModule.kt[II9M]: F:在页面线程统一请求提交、可信回执及受控三端页面解析诊断 | R:code:wechat-core/src/commonMain/kotlin/io/github/gycrosskit/wechat/WechatClient.kt | A:WechatModule.attach,transferDiagnostics,awaitSubmission,cancel,dispose,supportsTransferReceiptOwnership | S:pagePayloadState仅callback白名单解码，缺字段或未来值为null，不从pageResult推断。诊断与业务分流；iOS转账恒未归属，取消ack独立且失败保留原pending。
+WechatModule.kt[II9S]: F:提供完整 Kuikly 微信请求和受控页面解析诊断 | R:code:wechat-kuikly/src/shared/kotlin/io/github/gycrosskit/wechat/kuikly/WechatModuleBase.kt | A:WechatModule.attach,transferDiagnostics,supportsTransferReceiptOwnership | S:诊断与业务分流，iOS 转账恒未归属。页面状态只按白名单解析，不能从结果推断
+
+===/Users/guoyang/.codex/worktrees/aoci-wechat/wechat/verification/gradle/src/iosLoginShareMain/kotlin/===
+LoginShareProbe.kt[TI5T]: F:以公开 API 编译校验 iOS 授权和两种分享 | R:code:verification/gradle/build.gradle.kts | A:- | S:仅供登录分享版消费
+
+===/Users/guoyang/.codex/worktrees/aoci-wechat/wechat/wechat-core/src/iosLoginShareMain/kotlin/io/github/gycrosskit/wechat/===
+WechatClient.kt[LI8T]: F:为登录分享版提供 iOS 请求和可信回执 API | R:code:wechat-core/src/shared/kotlin/io/github/gycrosskit/wechat/WechatTypes.kt | A:WechatClient,WechatListener,WechatReceipt,IosWechatBridge,IosWechatClient | S:仅分享允许单笔候选，未归属不可投递
+
+===/Users/guoyang/.codex/worktrees/aoci-wechat/wechat/wechat-core/src/shared/kotlin/io/github/gycrosskit/wechat/===
+WechatTypes.kt[LI6T]: F:共享微信场景、归属和提交状态枚举 | R:code:wechat-core/build.gradle.kts | A:WechatScene,WechatAttribution,WechatStatus | S:受理与业务成功分离
+
+===/Users/guoyang/.codex/worktrees/aoci-wechat/wechat/wechat-kuikly/src/iosLoginShareMain/kotlin/io/github/gycrosskit/wechat/kuikly/===
+WechatModule.kt[II8T]: F:提供 iOS 精简 Kuikly 模块并解码登录和分享回执 | R:code:wechat-kuikly/src/shared/kotlin/io/github/gycrosskit/wechat/kuikly/WechatModuleBase.kt | A:WechatModule.attach | S:丢弃未知回执类型
+
+===/Users/guoyang/.codex/worktrees/aoci-wechat/wechat/wechat-kuikly/src/shared/kotlin/io/github/gycrosskit/wechat/kuikly/===
+WechatModuleBase.kt[II9M]: F:复用两版 Kuikly 请求队列、授权分享提交及回调释放 | R:code:wechat-core/src/shared/kotlin/io/github/gycrosskit/wechat/WechatTypes.kt | A:WechatModuleBase,awaitSubmission,cancel,dispose | S:取消回执独立，取消失败保留原 pending。受理和最终回执分离
