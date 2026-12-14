@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-19T08:49:24Z",
-  "updated_at": "2026-12-08T02:44:38Z",
+  "updated_at": "2026-12-14T02:57:06Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -23,15 +23,15 @@
     },
     "CHANGELOG.md": {
       "role": "index",
-      "sha256": "214e4cfa35ce08db864600c1faf1b56f89b05b5e7c83af82530fe399d7f2fa51",
-      "size": 5996,
-      "normalized_sha256": "214e4cfa35ce08db864600c1faf1b56f89b05b5e7c83af82530fe399d7f2fa51"
+      "sha256": "5d021a7cbdd2324dd548a5f22a3ae0c836c2e0c72e43d09e34ef5c535e6f7636",
+      "size": 6231,
+      "normalized_sha256": "5d021a7cbdd2324dd548a5f22a3ae0c836c2e0c72e43d09e34ef5c535e6f7636"
     },
     "GycWechatNative.podspec": {
       "role": "index",
-      "sha256": "022cc396fb4bbcd5aace506e9656712501602c71aef199b68015f2ca27f1c2ff",
-      "size": 988,
-      "normalized_sha256": "022cc396fb4bbcd5aace506e9656712501602c71aef199b68015f2ca27f1c2ff"
+      "sha256": "dc056e5bbe9f5c73e1734600b38c3017688934bd9d5bc6896cf9334e58e5c494",
+      "size": 1699,
+      "normalized_sha256": "dc056e5bbe9f5c73e1734600b38c3017688934bd9d5bc6896cf9334e58e5c494"
     },
     "LICENSE": {
       "role": "index",
@@ -47,9 +47,9 @@
     },
     "README.md": {
       "role": "index",
-      "sha256": "741edac961ce6ef3d4442bd2ca85dddd2ab2bdb25298f57256cc0f1901bad816",
-      "size": 16128,
-      "normalized_sha256": "741edac961ce6ef3d4442bd2ca85dddd2ab2bdb25298f57256cc0f1901bad816"
+      "sha256": "0d3966b6285b8e2562594bba49587c8d1651732780843632a7d90d9867961a15",
+      "size": 16317,
+      "normalized_sha256": "0d3966b6285b8e2562594bba49587c8d1651732780843632a7d90d9867961a15"
     },
     "VALIDATION.md": {
       "role": "index",
@@ -59,9 +59,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "06e0bb1274bd6747ade3f97f533ffbb1e0e16bea337606639a8df50f6c7625d6",
-      "size": 32760,
-      "normalized_sha256": "06e0bb1274bd6747ade3f97f533ffbb1e0e16bea337606639a8df50f6c7625d6"
+      "sha256": "3a5f8a1ba5045894229c29d6f38a88dc811294d6c2cc3c31d183e9a20826c922",
+      "size": 33144,
+      "normalized_sha256": "3a5f8a1ba5045894229c29d6f38a88dc811294d6c2cc3c31d183e9a20826c922"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -125,9 +125,9 @@
     },
     "docs/接入指南.md": {
       "role": "index",
-      "sha256": "e1cdb019ddbece47bf1254b406254fcd1d14fd65a0f2a72a91abcfb7400d51af",
-      "size": 26717,
-      "normalized_sha256": "e1cdb019ddbece47bf1254b406254fcd1d14fd65a0f2a72a91abcfb7400d51af"
+      "sha256": "354c787102b01cd571854638556d3a23158ed4a33e72e41a31b3d6ede0081415",
+      "size": 27197,
+      "normalized_sha256": "354c787102b01cd571854638556d3a23158ed4a33e72e41a31b3d6ede0081415"
     },
     "docs/远程闭合验收.md": {
       "role": "index",
@@ -184,21 +184,21 @@
     },
     "iosApp/Sources/GycWechatKuikly/WechatModule.swift": {
       "role": "index",
-      "sha256": "b13e35a0b08302fbfc4aa815d29ebe5a7b5d086d861b20c9ee4e658ece4e032f",
-      "size": 16892,
-      "normalized_sha256": "b13e35a0b08302fbfc4aa815d29ebe5a7b5d086d861b20c9ee4e658ece4e032f"
+      "sha256": "f7460c612ff481d7460ba182768402c1eda9ccada55d3155ed751c130c356f44",
+      "size": 18037,
+      "normalized_sha256": "f7460c612ff481d7460ba182768402c1eda9ccada55d3155ed751c130c356f44"
     },
     "iosApp/Sources/GycWechatNative/WechatClient.swift": {
       "role": "index",
-      "sha256": "70e6bc51d31c721d931c608b54af0b238688e9de02b6b51491c0fcecd71f5a26",
-      "size": 26322,
-      "normalized_sha256": "70e6bc51d31c721d931c608b54af0b238688e9de02b6b51491c0fcecd71f5a26"
+      "sha256": "451b7d81eb3e9d8d76d281566e87188cb05d65dfe8ee2fe0fed9e877e6da703d",
+      "size": 27466,
+      "normalized_sha256": "451b7d81eb3e9d8d76d281566e87188cb05d65dfe8ee2fe0fed9e877e6da703d"
     },
     "iosApp/Sources/GycWechatNative/WechatSession.swift": {
       "role": "index",
-      "sha256": "f02959659c0918fcb8e7d8e95d670e93ab6aada16acfe7e7ecc78130e8f404cf",
-      "size": 6737,
-      "normalized_sha256": "f02959659c0918fcb8e7d8e95d670e93ab6aada16acfe7e7ecc78130e8f404cf"
+      "sha256": "adb858891a8542fd1fd225342ae55d4f28312cf583f4177da4d46a65a017c67a",
+      "size": 7171,
+      "normalized_sha256": "adb858891a8542fd1fd225342ae55d4f28312cf583f4177da4d46a65a017c67a"
     },
     "jitpack-install.sh": {
       "role": "index",
@@ -316,9 +316,9 @@
     },
     "scripts/build.sh": {
       "role": "index",
-      "sha256": "cacfbe36ce6580346629f1a507d403e70a520b8490f1c20d82380bee2470e74d",
-      "size": 2310,
-      "normalized_sha256": "cacfbe36ce6580346629f1a507d403e70a520b8490f1c20d82380bee2470e74d"
+      "sha256": "144a2ee8addb88249877e6df392dd1fdd823977bf6e6c089180668b32769e573",
+      "size": 2422,
+      "normalized_sha256": "144a2ee8addb88249877e6df392dd1fdd823977bf6e6c089180668b32769e573"
     },
     "scripts/check-har.py": {
       "role": "index",
@@ -412,15 +412,15 @@
     },
     "tests/swift-callback.py": {
       "role": "index",
-      "sha256": "da19a42331e992fa43246e53ce840ad708a0e2ea408d3a1ccf6cdd8d7d3a102a",
-      "size": 1741,
-      "normalized_sha256": "da19a42331e992fa43246e53ce840ad708a0e2ea408d3a1ccf6cdd8d7d3a102a"
+      "sha256": "de4d47cf7b3c1c66b2e4690661241d3d3a39f827b5aa1b034e2cb1df9c61a3d2",
+      "size": 2038,
+      "normalized_sha256": "de4d47cf7b3c1c66b2e4690661241d3d3a39f827b5aa1b034e2cb1df9c61a3d2"
     },
     "tests/swift-callback/main.swift": {
       "role": "index",
-      "sha256": "cc011434cad853e9f423132bc1aec6b32bf0a17a886d5f101a324393a37baa8f",
-      "size": 32972,
-      "normalized_sha256": "cc011434cad853e9f423132bc1aec6b32bf0a17a886d5f101a324393a37baa8f"
+      "sha256": "8f026727d98ee28a9d78ba8aa53bce3c1a990866eb509d8d7de24c8f3b68e17f",
+      "size": 34326,
+      "normalized_sha256": "8f026727d98ee28a9d78ba8aa53bce3c1a990866eb509d8d7de24c8f3b68e17f"
     },
     "tests/swift-receipt.py": {
       "role": "index",
@@ -580,9 +580,9 @@
     },
     "verification/swift-kuikly/MocksNative.swift": {
       "role": "index",
-      "sha256": "ece79a7a6fe03d3c1e2f07c68bd5279368b7162e0527da61930dc9fc5d4ebc4f",
-      "size": 6015,
-      "normalized_sha256": "ece79a7a6fe03d3c1e2f07c68bd5279368b7162e0527da61930dc9fc5d4ebc4f"
+      "sha256": "c44d2fa105c9d2e042ce01fc1c2c083af74a3d5d78d09f2d9f4bdb0f63cb2586",
+      "size": 6075,
+      "normalized_sha256": "c44d2fa105c9d2e042ce01fc1c2c083af74a3d5d78d09f2d9f4bdb0f63cb2586"
     },
     "verification/swift-kuikly/MocksRender.swift": {
       "role": "index",
@@ -604,9 +604,9 @@
     },
     "verification/swift-kuikly/main.swift": {
       "role": "index",
-      "sha256": "d2805fa747373e33b0251ba409e9df41000642f924ca75334b53fffe9fa07b14",
-      "size": 26524,
-      "normalized_sha256": "d2805fa747373e33b0251ba409e9df41000642f924ca75334b53fffe9fa07b14"
+      "sha256": "a4ce1aa81178e0be47260eb4400d568fed7af068bf56e8a0d172ab56aa365228",
+      "size": 27651,
+      "normalized_sha256": "a4ce1aa81178e0be47260eb4400d568fed7af068bf56e8a0d172ab56aa365228"
     },
     "verification/swift-kuikly/verify-public-api.py": {
       "role": "index",
@@ -616,9 +616,9 @@
     },
     "verification/swift-kuikly/verify.py": {
       "role": "index",
-      "sha256": "62d1e911067a787c2a083da49073c3447a9e794da6a1a54c98dcb8f4aa81f60a",
-      "size": 1209,
-      "normalized_sha256": "62d1e911067a787c2a083da49073c3447a9e794da6a1a54c98dcb8f4aa81f60a"
+      "sha256": "90763ce8db20ab4590f59868e46d1ae505bf4c3a24de2510f04b3a0bc6f4d1e2",
+      "size": 1332,
+      "normalized_sha256": "90763ce8db20ab4590f59868e46d1ae505bf4c3a24de2510f04b3a0bc6f4d1e2"
     },
     "verification/swift/main.swift": {
       "role": "index",

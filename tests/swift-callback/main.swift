@@ -57,6 +57,26 @@ class Store: WechatAuthorizationStore {
     }
 }
 func check(_ condition: @autoclosure () -> Bool, _ message: String) { if !condition() { fputs("FAIL: \(message)\n", stderr); exit(1) } }
+#if GYC_WECHAT_LOGIN_SHARE_ONLY
+var receipts = [WechatReceipt]()
+let client = WechatClient(appID: "wxapp", universalLink: "https://example.com/wx", onSubmitted: { _, _ in },
+                          onReceipt: { receipts.append($0) })
+client.authorize(requestID: "auth")
+client.shareWebPage(requestID: "share", url: "https://example.com", title: "title", description: "", thumbnail: Data([1]), scene: .session)
+check(WXApi.sent.count == 2 && WXApi.sent[0] is SendAuthReq && WXApi.sent[1] is SendMessageToWXReq, "login and share both dispatch")
+let auth = SendAuthResp()
+auth.state = (WXApi.sent.first as? SendAuthReq)?.state
+WXApi.dispatch = { $0.onResp(auth) }
+check(client.handleOpenURL(URL(string: "wxapp://callback")!), "login callback reaches the client")
+let share = NSUserActivity(activityType: "NSUserActivityTypeBrowsingWeb")
+share.webpageURL = URL(string: "https://example.com/wx/share")
+WXApi.dispatch = { $0.onResp(SendMessageToWXResp()) }
+check(client.handleUniversalLink(share), "share callback reaches the client")
+client.onResp(WXOpenBusinessViewResp())
+check(receipts.count == 2 && receipts[0].kind == .authorization && receipts[1].kind == .share && receipts[0].attribution == .verified,
+      "only login and share produce a receipt")
+print("PASS: login/share client accepts login and sharing, ignores transfer receipts")
+#else
 let url = URL(string: "https://example.com/opaque?code=private")!
 let otherURL = URL(string: "https://example.com/other?code=private")!
 for universal in [false, true] {
@@ -411,3 +431,4 @@ for (payload, expected) in payloadSamples {
 }
 check(payloadReceipts.count == payloadSamples.count, "all original unattributed business receipts remain delivered")
 print("PASS: transfer page payload missing, parse failure, unknown and recognized states preserve iOS unattributed receipts")
+#endif

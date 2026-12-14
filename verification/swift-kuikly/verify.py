@@ -11,7 +11,9 @@ subprocess.run(["swiftc", "-emit-module", "-emit-library", "-module-name", "Open
 subprocess.run(["swiftc", "-emit-module", "-emit-library", "-module-name", "UIKit",
     str(fixtures / "MocksUIKit.swift"), "-o", str(output / "libUIKit.dylib"),
     "-emit-module-path", str(output / "UIKit.swiftmodule")], check=True)
-subprocess.run(["swiftc", "-I", str(output), "-L", str(output), "-lOpenKuiklyIOSRender", "-lUIKit", "-Xlinker", "-rpath", "-Xlinker", str(output),
-    str(fixtures / "MocksNative.swift"), str(root / "iosApp/Sources/GycWechatKuikly/WechatModule.swift"),
-    str(fixtures / "main.swift"), "-o", str(output / "check")], check=True)
-subprocess.run([str(output / "check")], check=True)
+for name, flags in [("check", []), ("login-share", ["-D", "GYC_WECHAT_LOGIN_SHARE_ONLY"])]:
+    binary = output / name
+    subprocess.run(["swiftc", *flags, "-I", str(output), "-L", str(output), "-lOpenKuiklyIOSRender", "-lUIKit", "-Xlinker", "-rpath", "-Xlinker", str(output),
+        str(fixtures / "MocksNative.swift"), str(root / "iosApp/Sources/GycWechatKuikly/WechatModule.swift"),
+        str(fixtures / "main.swift"), "-o", str(binary)], check=True)
+    subprocess.run([str(binary)], check=True)
