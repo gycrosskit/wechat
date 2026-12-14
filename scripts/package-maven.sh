@@ -9,6 +9,9 @@ test ! -e "build/maven/com/github/gycrosskit/wechat/wechat-core/$VERSION"
 bash gradlew --init-script "$PWD/scripts/ci-repositories.gradle" publishAllPublicationsToStagingRepository --no-daemon --max-workers=1 --stacktrace --info
 python3 scripts/jitpack-metadata.py build/maven
 python3 scripts/check-maven.py build/maven com.github.gycrosskit.wechat "$VERSION" wechat-core,wechat-kuikly ios_arm64,ios_x64,ios_simulator_arm64,ohos_arm64
+if [[ "$VERSION" == *-login-share ]]; then
+  python3 scripts/check-ios-login-share.py build/maven "$VERSION"
+fi
 mkdir -p build/release-candidate
 python3 release-pack.py build/maven build/release-candidate/wechat-maven.tar.gz "$VERSION"
 shasum -a 256 build/release-candidate/wechat-maven.tar.gz | awk '{print $1}' > build/release-candidate/maven.sha256
