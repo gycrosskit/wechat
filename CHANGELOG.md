@@ -1,5 +1,9 @@
 # 更新记录
 
+## iOS Git Pod 1.1.6
+
+- iOS Git Pod 新增 `NativeLoginShare` 和 `KuiklyLoginShare`。两个变体保留完整版微信 OpenSDK 2.1.0、授权、分享和系统回跳，编译时排除组件的商家转账入口、回执和诊断。
+
 ## HAR 1.1.6
 
 - 最低兼容版本调整为 HarmonyOS `6.0.0(20)`，生产 HAR 与独立消费者保持一致；target 保留 `6.0.2(22)`。

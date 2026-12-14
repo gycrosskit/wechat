@@ -1,8 +1,12 @@
 # GY CrossKit Wechat
 
-## HarmonyOS API 20 候选：HAR 1.1.6
+## iOS Git Pod 1.1.6 候选
 
-本轮仅调整 HarmonyOS：`compatibleSdkVersion` 为 `6.0.0(20)`，`targetSdkVersion` 保留 `6.0.2(22)`；私有 OHPM 候选为 `@gycrosskit/wechat-native@1.1.6`，来源 Tag `har-1.1.6`。Maven 与 iOS Native 沿用 `1.1.5`，不重发其他渠道。源码配置、SDK 编译、Registry 发布、独立消费及 API 20 设备行为分别验收；当前尚未完成本轮发布与设备验收。
+iOS Git Pod `native-1.1.6` 新增仅登录和分享的 `NativeLoginShare`、`KuiklyLoginShare`，详见[接入指南](docs/接入指南.md)。
+
+## HarmonyOS API 20 历史版本：HAR 1.1.6
+
+该版本仅调整 HarmonyOS：`compatibleSdkVersion` 为 `6.0.0(20)`，`targetSdkVersion` 保留 `6.0.2(22)`；私有 OHPM 候选为 `@gycrosskit/wechat-native@1.1.6`，来源 Tag `har-1.1.6`。当时 Maven 与 iOS Native 沿用 `1.1.5`，不重发其他渠道。源码配置、SDK 编译、Registry 发布、独立消费及 API 20 设备行为分别验收；当前尚未完成本轮发布与设备验收。
 
 
 未发布源码候选新增可选 `WechatTransferDiagnosticEvent.pagePayloadState`，区分转账页面结果缺失、解析失败、未知与已识别。沿现有诊断监听交付，三端原生/桥与公共层须配套升级；旧制品缺字段时为 null，不改变回执归属或到账语义，见[转账诊断接入](docs/接入指南.md#商家转账诊断)。
@@ -82,10 +86,10 @@ implementation("com.github.gycrosskit.wechat:wechat-kuikly:1.1.5")
 iOS 选择 Git Pod，或 Xcode 的 Swift Package：
 
 ```ruby
-pod 'GycWechatNative', :git => 'https://github.com/gycrosskit/wechat.git', :tag => 'native-1.1.5'
+pod 'GycWechatNative', :git => 'https://github.com/gycrosskit/wechat.git', :tag => 'native-1.1.6'
 ```
 
-Swift Package URL 为 `https://github.com/gycrosskit/wechat.git`，固定 revision/tag 为 `native-1.1.5`，产品 `GycWechatNative`。使用 Swift Package 时，宿主须提供并链接官方 XCFramework。Git Pod 自动安装精确版本的厂商依赖。`/Kuikly` subspec 已包含 Native。
+Swift Package URL 为 `https://github.com/gycrosskit/wechat.git`，固定 revision/tag 为 `native-1.1.6`，产品 `GycWechatNative`。使用 Swift Package 时，宿主须提供并链接官方 XCFramework。Git Pod 自动安装精确版本的厂商依赖。`/Kuikly` subspec 已包含 Native。
 
 HarmonyOS 从私有 OHPM 安装对应精确版本，Registry 安装与宿主编译按对应 Jenkins 回执核验。
 

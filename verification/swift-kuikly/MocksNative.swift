@@ -18,7 +18,12 @@ final class NotificationCenter {
     }
 }
 public enum WechatScene { case session, timeline }
-public enum WechatKind { case authorization, share, merchantTransfer }
+public enum WechatKind {
+    case authorization, share
+    #if !GYC_WECHAT_LOGIN_SHARE_ONLY
+    case merchantTransfer
+    #endif
+}
 public enum WechatAttribution { case verified, singlePending, unattributed }
 public struct WechatReceipt {
     public let requestID: String?; public let candidateRequestID: String?; public let kind: WechatKind; public let errorCode: Int32

@@ -4,6 +4,20 @@ import OpenKuiklyIOSRender
 let native = WechatClient()
 WechatModule.clientProvider = { native }
 WechatModule.register(); precondition(WechatModule.moduleName() == "GycWechat")
+#if GYC_WECHAT_LOGIN_SHARE_ONLY
+let module = WechatModule()
+var replies = [String]()
+let reply: KuiklyRenderCallback = { replies.append(($0 as! [String: Any])["status"] as! String) }
+_ = module.hrv_call(withMethod: "listen", params: "{\"transferDiagnostics\":true}", callback: { _ in })
+_ = module.hrv_call(withMethod: "transfer", params: "{\"requestId\":\"transfer\",\"merchantId\":\"merchant\",\"appId\":\"app\",\"packageValue\":\"package\"}", callback: reply)
+precondition(replies == ["unsupported"] && native.starts.isEmpty && !native.hasModuleOwner(requestID: "transfer"))
+_ = module.hrv_call(withMethod: "authorize", params: "{\"requestId\":\"auth\"}", callback: reply)
+_ = module.hrv_call(withMethod: "image", params: "{\"requestId\":\"share\",\"data\":\"AQ==\",\"scene\":\"session\"}", callback: reply)
+precondition(native.starts == ["auth", "share"])
+native.emitSubmitted("auth", "requested"); native.emitSubmitted("share", "requested")
+precondition(replies == ["unsupported", "requested", "requested"])
+print("Production Swift login/share receiver: rejects transfer and submits authorization and image")
+#else
 let old = WechatModule(), next = WechatModule()
 var oldReceipts = [[String: Any]](), nextReceipts = [[String: Any]](), submissions = [String](), acks = [String]()
 _ = old.hrv_call(withMethod: "listen", params: "{}", callback: { oldReceipts.append($0 as! [String: Any]) })
@@ -377,3 +391,4 @@ do {
     precondition(client.observers.isEmpty)
 }
 print("Production Swift receiver: transfer diagnostics opt-in, original owner, single unattributed receiver, and listener generation passed")
+#endif

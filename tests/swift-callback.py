@@ -22,7 +22,11 @@ client = prefix + "    private static func thumbnail(_ data: Data) -> Data? { da
     "fixture_sha256": hashlib.sha256((root / "tests/swift-callback/main.swift").read_bytes()).hexdigest(),
     "excluded": ["UIKit/ImageIO thumbnail conversion", "WechatOpenSDK import"],
 }, indent=2) + "\n")
-subprocess.run(["swiftc", str(output / "WechatClient.swift"),
-                str(root / "iosApp/Sources/GycWechatNative/WechatSession.swift"),
-                str(root / "tests/swift-callback/main.swift"), "-o", str(output / "check")], check=True)
-subprocess.run([str(output / "check")], check=True)
+for name, flags in [("check", []), ("login-share", ["-D", "GYC_WECHAT_LOGIN_SHARE_ONLY"])]:
+    binary = output / name
+    subprocess.run(["swiftc", *flags, str(output / "WechatClient.swift"),
+                    str(root / "iosApp/Sources/GycWechatNative/WechatSession.swift"),
+                    str(root / "tests/swift-callback/main.swift"), "-o", str(binary)], check=True)
+    subprocess.run([str(binary)], check=True)
+login_share_binary = (output / "login-share").read_bytes()
+assert b"openMerchantTransfer" not in login_share_binary and b"WechatTransferDiagnostic" not in login_share_binary

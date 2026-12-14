@@ -24,6 +24,7 @@ if [[ "$operation" == compile ]]; then
   bash gradlew "${args[@]}" "${tasks[@]}"
   if [[ "$platform" == ios ]]; then
     bash scripts/ci-build-kuikly-render.sh "$PWD/build/native-ios-compile" GycWechatNative/Kuikly
+    bash scripts/ci-build-kuikly-render.sh "$PWD/build/native-ios-login-share" GycWechatNative/KuiklyLoginShare
   fi
   if [[ "$platform" == harmony ]]; then exec bash scripts/build.sh package --platform harmony; fi
   exit 0
