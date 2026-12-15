@@ -3,7 +3,7 @@
 ===/Users/guoyang/.codex/worktrees/aoci-wechat/wechat/===
 .gitattributes[FV4T]: F:统一文本LF检出以保持AOCI原始字节摘要一致 | R:- | A:- | S:二进制保持原字节
 .gitignore[FV4T]: F:排除构建缓存、本机配置、验证产物与CI下发脚本 | R:- | A:- | S:-
-AGENTS.md[SQ8L]: F:约束微信可信pending与回执归属并定义AOCI认知读取维护合同 | R:code:wechat-core/src/commonMain/kotlin/io/github/gycrosskit/wechat/WechatSession.kt | A:- | S:存储失败必须阻止提交或消费，外部回跳不能重建可信资格；REQUESTED和转账页success不证明业务完成或到账
+AGENTS.md[SQ8T]: F:区分微信自动评审与专项审查，规定可信请求存储、回执关联及 AOCI 维护 | R:code:wechat-core/src/commonMain/kotlin/io/github/gycrosskit/wechat/WechatSession.kt | A:- | S:存储失败阻止提交或消费，外部回跳不得重建可信资格，旧取消不得清掉新请求。受理或转账页成功不证明业务完成或到账
 CHANGELOG.md[SV4T]: F:按渠道记录微信组件及新增 iOS KMP 登录分享版变更 | R:code:build.gradle.kts | A:- | S:Maven 与 Git Pod 独立发版
 GycWechatNative.podspec[FV7T]: F:定义微信 iOS 1.1.6 的原生与 Kuikly 完整和登录分享子规格 | R:code:iosApp/Sources/GycWechatNative/WechatClient.swift,code:iosApp/Sources/GycWechatKuikly/WechatModule.swift | A:Native,Kuikly,NativeLoginShare,KuiklyLoginShare | S:默认 Native。登录分享组仍链接微信 2.1.0，编译条件 GYC_WECHAT_LOGIN_SHARE_ONLY 同时作用于 Pod 和消费 Target
 LICENSE[SS2M]: F:规定Apache2许可、分发条件及免责条款 | R:- | A:- | S:-
