@@ -1,5 +1,9 @@
 # 更新记录
 
+## 1.1.7
+
+- HarmonyOS HAR 候选（未发布）。最低兼容版本调整为 HarmonyOS 5.0.2（API 14），目标版本保持 API 22。
+
 ## Maven 1.1.6-login-share
 
 - iOS KMP 为登录和分享提供独立版本，与原生 `native-1.1.6` 登录分享变体配套。Android、鸿蒙和普通数字版本沿用完整接口。
