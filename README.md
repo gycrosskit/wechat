@@ -10,9 +10,13 @@
 
 iOS Git Pod `native-1.1.6` 新增仅登录和分享的 `NativeLoginShare`、`KuiklyLoginShare`，详见[接入指南](docs/接入指南.md)。
 
+## HarmonyOS HAR 1.1.7 候选
+
+最低兼容版本调整为 HarmonyOS 5.0.2（API 14），目标版本保持 API 22。此版本尚未发布。
+
 ## HarmonyOS API 20 历史版本：HAR 1.1.6
 
-该版本仅调整 HarmonyOS：`compatibleSdkVersion` 为 `6.0.0(20)`，`targetSdkVersion` 保留 `6.0.2(22)`；私有 OHPM 候选为 `@gycrosskit/wechat-native@1.1.6`，来源 Tag `har-1.1.6`。当时 Maven 与 iOS Native 沿用 `1.1.5`，不重发其他渠道。源码配置、SDK 编译、Registry 发布、独立消费及 API 20 设备行为分别验收；当前尚未完成本轮发布与设备验收。
+该版本仅调整 HarmonyOS：`compatibleSdkVersion` 为 `6.0.0(20)`，`targetSdkVersion` 保留 `6.0.2(22)`；私有 OHPM 候选为 `@gycrosskit/wechat-native@1.1.6`，来源 Tag `har-1.1.6`。当时 Maven 与 iOS Native 沿用 `1.1.5`，不重发其他渠道。源码配置、SDK 编译、Registry 发布、独立消费及 API 20 设备行为分别验收。
 
 
 未发布源码候选新增可选 `WechatTransferDiagnosticEvent.pagePayloadState`，区分转账页面结果缺失、解析失败、未知与已识别。沿现有诊断监听交付，三端原生/桥与公共层须配套升级；旧制品缺字段时为 null，不改变回执归属或到账语义，见[转账诊断接入](docs/接入指南.md#商家转账诊断)。
@@ -57,7 +61,7 @@ core 与原生 client 提供 OAuth、图片和网页分享及商家转账确认�
 | --- | --- | --- |
 | `wechat-core` | Android API 24；iOS 15；OHOS KMP 桥 | Android 微信 SDK 6.8.40；iOS 使用原生桥 |
 | `GycWechatNative` | iOS 15，Swift / Git Pod | WechatOpenSDK-XCFramework 2.1.0 |
-| `@gycrosskit/wechat-native` | HarmonyOS API 20 | @tencent/wechat_open_sdk 1.0.23 |
+| `@gycrosskit/wechat-native` | HarmonyOS API 14 | @tencent/wechat_open_sdk 1.0.23 |
 | `wechat-kuikly` | 0.1.8含Android/iOS/OHOS Kuikly Module；已发布0.1.7仅OHOS | 构建基线 Kuikly 2.29.1；旧版锁 2.28.0 |
 
 KMP 使用 Kotlin **2.2.21-1.0.0** OHOS 工具链。KMP 产物和 HAR 是独立渠道；KMP 依赖不能代替原生 SDK 注册、回跳与签名配置。
@@ -101,7 +105,7 @@ HarmonyOS 从私有 OHPM 安装对应精确版本，Registry 安装与宿主编�
 
 ```sh
 # 仅 Registry 精确版本可查询、可安装后使用；审核受理不等于上架。
-ohpm install @gycrosskit/wechat-native@1.1.6
+ohpm install @gycrosskit/wechat-native@1.1.7
 ```
 
 受控发布由原发布器按版本确定 dist-tag：正式版使用默认 `latest`，预发布使用 `candidate-<完整版本>`；不手工固定 `next`，未知结果沿原 journal 查回。Registry 安装和 ArkTS 编译分别验收，操作入口见[开发与验证](docs/开发与验证.md#鸿蒙发布与消费)。
